@@ -5,14 +5,6 @@ Python et SQLite pour le classement. Rien à installer pour jouer, à part Pytho
 
 ## Lancer le jeu
 
-Récupérer le jeu, avec Git ou avec le bouton vert « Code » puis « Download ZIP » sur GitHub :
-
-```bash
-git clone https://github.com/Dorian-reynard/travers-rallye.git
-```
-
-Puis, dans le dossier du jeu :
-
 ```bash
 python3 serveur.py
 ```
@@ -25,7 +17,7 @@ peuvent jouer aussi, à l'adresse IP de l'ordinateur suivie de `:8010`.
 | Je veux… | Fichier |
 |---|---|
 | Régler une voiture | `donnees/voitures.json` |
-| Régler ou ajouter une pièce | `donnees/pieces.json` |
+| Régler une rune, changer son apparence | `donnees/runes.json`, `js/voiture/runes3d.js` |
 | Modifier un circuit | `donnees/circuits.json`, puis relancer `blender/circuits.py` |
 | Changer la conduite | `js/physique.js` |
 | Changer l'animation des voitures | `js/voiture/animation.js` |
@@ -34,9 +26,9 @@ peuvent jouer aussi, à l'adresse IP de l'ordinateur suivie de `:8010`.
 | Changer la poussière, les traces, le flou | `js/effets.js` |
 | Changer les sons, les touches | `js/sons.js`, `js/commandes.js` |
 | Changer la mini-carte | `js/interface/minicarte.js`, `css/style.css` |
-| Changer le mode Rallye | `js/rallye.js`, `js/interface/rallye.js`, `donnees/bonus.json` |
-| Changer les menus | `js/interface/menus.js`, `js/interface/ecran.js`, `css/style.css` |
-| Changer le classement | `serveur.py`, `js/classement.js` |
+| Changer la fiche, les images des boutons du garage | `js/interface/fiche.js`, `js/interface/miniatures.js` |
+| Changer les menus | `js/interface/menus.js`, `css/style.css` |
+| Changer le classement | `serveur.py`, `js/interface/classement.js` |
 
 `js/main.js` fait tourner la boucle, `js/jeu.js` charge les courses
 et `js/course.js` assemble tous les morceaux pendant une course.
@@ -73,6 +65,10 @@ Les falaises viennent de la formule de `js/circuit/relief.js` : la hauteur du so
 entre deux portions de route. C'est ce qui permet les raccourcis, donc ne pas la lisser.
 `blender/circuits.py` contient la même formule : changer les deux ensemble.
 
+L'objet `Falaises` de chaque circuit habille ces sauts de roche, pour qu'on ne devine pas les passages. Ce n'est
+qu'un décor : il n'a pas de `rayon`, donc la voiture passe au travers. Il se règle dans `falaises()` de
+`blender/circuits.py`, et `degagerLaVue()` de `js/circuit/monde.js` l'empêche de cacher la voiture.
+
 ## Équilibrer les voitures
 
 Les réglages sont dans `donnees/voitures.json` (expliqués dans `js/donnees/voitures.js`), et les jauges
@@ -80,22 +76,12 @@ du garage sont calculées à partir d'eux. Chaque circuit a un `type` dans `donn
 dont c'est la `specialite` y gagne un petit bonus, réglé par `BONUS_MOTEUR` et `BONUS_HORS_PISTE` dans
 `js/physique.js`. Relancer `serveur.py` après avoir changé ces fichiers JSON.
 
-## Les builds
+## Les runes
 
-Avant chaque course, on monte une pièce par emplacement : pneus et châssis. Elles sont dans `donnees/pieces.json`.
-Chaque pièce a un avantage, un défaut et des `effets` qui multiplient les réglages de la voiture : `"frottement": 1.1`
-veut dire 10 % de frottement en plus. Les réglages possibles sont ceux de `donnees/voitures.json` et de `DE_SERIE`
-dans `js/physique.js` (chocs, direction en l'air). Pour ajouter une pièce, il suffit d'ajouter un bloc au fichier
-JSON, puis de relancer `serveur.py`. Le build est enregistré au classement avec chaque temps.
-
-## Le mode Rallye
-
-Trois spéciales tirées au sort, à la suite, avec la même voiture. Après les deux premières, on choisit une pièce
-parmi trois ; les pièces s'additionnent, et c'est le temps total qui compte. Repartir du départ garde le temps perdu.
-Les temps de rallye ne sont ni des records, ni publiés au classement.
-
-Les pièces sont dans `donnees/bonus.json` : `effets` multiplie un réglage de la voiture, `ajouts` l'augmente.
-Les règles sont dans `js/rallye.js` et les écrans dans `js/interface/rallye.js`.
+Après la voiture, on choisit jusqu'à trois runes : une pour les roues, une pour la carrosserie, une pour le moteur.
+Elles sont dans `donnees/runes.json` : `effets` multiplie un réglage de la voiture, `ajouts` l'augmente. Les réglages
+possibles sont ceux de `donnees/voitures.json` et de `DE_SERIE` dans `js/physique.js`. Relancer `serveur.py` après
+avoir changé ce fichier. Les pièces 3D qui les montrent sur la voiture sont construites dans `js/voiture/runes3d.js`.
 
 ## Dérapage et turbo
 
@@ -111,8 +97,21 @@ La voiture passe au-dessus d'un obstacle si elle est plus haute que lui : le som
 
 ## Classement
 
-`classement.db` est créé au premier lancement, avec deux tables : `joueurs` et `scores`.
-Chaque joueur y garde un seul temps par circuit, le meilleur, toutes voitures confondues.
-Pour repartir de zéro, arrêter le serveur et supprimer ce fichier.
+`classement.db` est créé au premier lancement, avec trois tables : `joueurs`, `sessions` et `scores`.
+Chaque joueur y garde un seul temps par circuit, le meilleur, toutes voitures confondues. Il est publié tout seul
+à l'arrivée (`publierSiMieux` dans `js/compte.js`). Si le serveur est injoignable, il attend la prochaine connexion.
+Pour repartir de zéro, arrêter le serveur et supprimer ce fichier : les comptes sont effacés aussi.
+
+Le classement général additionne les points de chaque circuit (`POINTS` dans `serveur.py`).
+
+## Comptes
+
+Le joueur crée un compte (pseudo et mot de passe) en arrivant, puis reste connecté 90 jours sur ce navigateur.
+La base ne contient que l'empreinte du mot de passe, impossible à inverser. En cas d'oubli :
+`python3 serveur.py --mot-de-passe PSEUDO`. Un pilote d'avant les comptes retrouve ses temps en créant un compte
+avec le même pseudo, depuis l'ordinateur du serveur.
+
+Avant une mise en ligne, il faut du HTTPS : sans lui, les mots de passe circulent en clair sur le réseau. Il faudra
+aussi ajouter `Secure` au cookie. Les temps sont calculés par le navigateur : le serveur ne refuse que les impossibles.
 
 `vendor/three.min.js` est la bibliothèque three.js (version r128, licence MIT) : ne pas la modifier.

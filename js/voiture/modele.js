@@ -1,8 +1,10 @@
 // Charge les voitures modélisées dans Blender (modeles/voitures/<id>.glb).
 import { chargerGlb, couleurEcran } from '../glb.js';
+import { monterRunes } from './runes3d.js';
 
 const ECHELLE = 10; // 1 mètre dans Blender = 10 unités, comme les circuits
 const modeles = new Map(); // chaque fichier n'est chargé qu'une fois
+const equipees = new Map(); // voitures déjà équipées, par « voiture:runes »
 
 function chargerModele(voiture) {
   if (!modeles.has(voiture.id)) {
@@ -13,9 +15,21 @@ function chargerModele(voiture) {
   return modeles.get(voiture.id);
 }
 
+async function chargerEquipee(voiture, runes) {
+  const modele = await chargerModele(voiture);
+  if (!runes.length) return modele;
+  const cle = `${voiture.id}:${runes.map(r => r.id).sort()}`;
+  if (!equipees.has(cle)) {
+    const equipee = modele.clone(true);
+    monterRunes(equipee, runes);
+    equipees.set(cle, equipee);
+  }
+  return equipees.get(cle);
+}
+
 // Renvoie un nouvel exemplaire. Les formes sont partagées : ne pas les libérer.
-export async function creerVoiture(voiture) {
-  const exemplaire = (await chargerModele(voiture)).clone(true);
+export async function creerVoiture(voiture, runes = []) {
+  const exemplaire = (await chargerEquipee(voiture, runes)).clone(true);
   exemplaire.scale.setScalar(ECHELLE);
   exemplaire.rotation.order = 'YZX'; // cap, puis tangage, puis roulis
   exemplaire.traverse(objet => {

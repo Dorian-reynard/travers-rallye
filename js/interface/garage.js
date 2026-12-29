@@ -18,9 +18,9 @@ let dernierX = null; // position de la souris pendant qu'on fait tourner la voit
 
 construireAtelier();
 
-export async function exposerVoiture(voiture) {
+export async function exposerVoiture(voiture, runes) {
   const numero = ++demande;
-  const modele = await creerVoiture(voiture);
+  const modele = await creerVoiture(voiture, runes);
   if (numero !== demande) return; // le joueur a déjà choisi une autre voiture
   voitureExposee.clear();
   voitureExposee.add(modele);
@@ -32,7 +32,10 @@ export function dessinerGarage(dt) {
   camera.fov = vue.clientWidth < vue.clientHeight ? 56 : 34; // plus large sur un téléphone tenu droit
   camera.position.set(0, 52, 128);
   camera.lookAt(0, -9, 0);
-  camera.updateProjectionMatrix();
+  // Sur un grand écran, la fiche est à gauche : on décale la voiture pour la centrer dans la place qui reste
+  const { clientWidth: largeur, clientHeight: hauteur } = vue, fiche = document.querySelector('.garage .fiche');
+  const decalage = largeur > 700 && fiche ? fiche.offsetWidth / 2 : 0; // 0 aussi quand la fiche est cachée
+  camera.setViewOffset(largeur, hauteur, -decalage, 0, largeur, hauteur);
   if (dernierX === null) angle += dt * .4;
   temps += dt;
   animation?.presenter(temps);

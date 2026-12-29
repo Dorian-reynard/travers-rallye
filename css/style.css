@@ -33,7 +33,7 @@ canvas { display: block; width: 100%; height: 100%; }
 #minicarte .joueur { fill: var(--jaune); stroke: var(--encre); stroke-width: 1.5; stroke-linejoin: round; }
 @media (max-width: 600px), (max-height: 500px) {
   #minicarte { width: 110px; height: 110px; }
-  #bandeau { left: 134px; font-size: 16px; white-space: nowrap; }
+  #bandeau { left: 134px; font-size: 18px; }
 }
 #message {
   position: absolute; top: 190px; width: 100%; text-align: center;
@@ -98,54 +98,228 @@ canvas { display: block; width: 100%; height: 100%; }
 /* ---------- Garage : fond transparent, la voiture 3D est derrière ---------- */
 #ecran.garage { background: none; touch-action: none; cursor: grab; }
 .garage .contenu {
+  width: min(1080px, 100%);
   display: flex; flex-direction: column; align-items: center; gap: 8px;
   min-height: 100%; margin: 0 auto;
 }
 .garage h2 { margin: 0; text-shadow: 3px 3px #000; }
-.garage .carte { padding: 8px 16px; }
-.fiche { margin-top: auto; width: 230px; background: #14101fcc; border-radius: 14px; padding: 10px; }
-.jauge { display: flex; align-items: center; gap: 8px; font-size: 12px; }
-.jauge span { width: 76px; flex: none; text-align: left; }
-.specialite { margin: 6px 0 0; font-weight: 700; color: var(--jaune); }
-.specialite small { font-weight: 400; color: #fff; }
+
+/* Fiche de la voiture : à gauche sur ordinateur, sous la voiture sur téléphone */
+.fiche {
+  position: absolute; left: 20px; top: 76px; width: 270px; box-sizing: border-box; padding: 14px 16px;
+  text-align: left; background: #14101fdd; border-left: 6px solid var(--couleur); border-radius: 4px 16px 16px 4px;
+}
+.fiche h3 { margin: 0 0 10px; font: italic 900 28px/1 system-ui; }
+.fiche h3 small { display: block; margin-top: 4px; font: 600 13px system-ui; opacity: .75; }
+.fiche h3 small::first-letter { text-transform: uppercase; }
+.fiche ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.fiche li { display: grid; grid-template-columns: 18px 1fr auto; column-gap: 8px; align-items: center; font-size: 13px; font-weight: 600; }
+.fiche svg { width: 18px; height: 18px; fill: none; stroke: var(--jaune); stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.fiche li b { grid-area: 1 / 3; font-variant-numeric: tabular-nums; }
+.gain b { color: #7be38b; }
+.gain b::after { content: ' ▲'; font-size: 10px; }
+.perte b { color: #ff8f7a; }
+.perte b::after { content: ' ▼'; font-size: 10px; }
+.barre { /* dix cases, découpées dans la barre */
+  grid-area: 2 / 1 / 3 / -1; position: relative; height: 9px; margin-top: 3px; background: #fff2; transform: skewX(-20deg);
+  -webkit-mask: repeating-linear-gradient(90deg, #000 0 calc(10% - 3px), #0000 0 10%);
+  mask: repeating-linear-gradient(90deg, #000 0 calc(10% - 3px), #0000 0 10%);
+}
+.barre i { position: absolute; inset: 0 auto 0 0; width: var(--a); background: var(--jaune); animation: remplir .35s ease-out; }
+.gain .ecart { background: #7be38b; }
+.perte .ecart { background: #ff8f7a; }
+@keyframes remplir { from { width: var(--de); } }
+.fiche .specialite { margin: 12px 0 0; padding-top: 10px; border-top: 1px solid #fff3; font-size: 14px; font-weight: 700; color: var(--jaune); }
+.specialite small { display: block; margin-top: 2px; font-weight: 400; color: #fff; }
+
+/* Boutons des voitures : penchés, à la couleur de la voiture */
+.vehicules { display: flex; gap: 8px; width: 100%; margin-top: auto; padding: 0 8px; box-sizing: border-box; }
+.vehicule {
+  flex: 1; min-width: 0; padding: 6px 4px 8px; color: #fff; cursor: pointer; transform: skewX(-8deg);
+  background: linear-gradient(#14101fdd 45%, var(--couleur) 260%); border: 2px solid #fff3; border-bottom: 5px solid var(--couleur); border-radius: 10px;
+  transition: transform .15s, border-color .15s;
+}
+.vehicule img { display: block; width: 100%; height: 64px; object-fit: contain; transform: skewX(8deg); transition: transform .15s; }
+.vehicule b { display: block; font: italic 800 15px system-ui; }
+.vehicule:hover, .vehicule:focus-visible { border-color: var(--jaune); outline: none; }
+.vehicule:hover img { transform: skewX(8deg) scale(1.08); }
+.vehicule[aria-pressed=true] { border-color: var(--jaune); background: var(--couleur); transform: skewX(-8deg) translateY(-6px); box-shadow: 0 6px 18px #000a; }
+.vehicule[aria-pressed=true] b { text-shadow: 0 1px 3px #000, 0 0 2px #000; }
+
 .favorite { color: var(--jaune); }
 .jauge i { height: 7px; border-radius: 4px; background: var(--jaune); }
 
-/* ---------- Choix des pièces ---------- */
-.contenu h3 { margin: 10px 0 6px; font: italic 800 18px system-ui; }
-.pieces { grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 8px; }
-.piece span { display: block; font-size: 12px; margin-top: 4px; }
-.plus { color: #a8f0b0; }
-.moins { color: #ffc2b3; }
-.carte.piece[aria-pressed=true] { background: #14101fdd; }
-.fiche.equipee { margin: 0 auto 10px; }
+/* ---------- Runes : la voiture reste visible au-dessus ---------- */
+.contenu:has(.runes) p { margin: 0; text-shadow: 2px 2px #000; }
+.runes { margin-top: auto; width: 100%; }
+.ligne { display: flex; align-items: stretch; justify-content: center; gap: 6px; margin-bottom: 6px; }
+.ligne > h3 { width: 96px; flex: none; align-self: center; margin: 0; text-align: left; font: italic 800 15px system-ui; text-shadow: 2px 2px #000; }
+.rune {
+  flex: 1; min-width: 0; display: flex; align-items: center; gap: 8px; padding: 5px 10px 5px 6px; text-align: left; cursor: pointer;
+  color: #fff; background: #14101fdd; border: 2px solid #fff3; border-radius: 12px; transition: border-color .15s, background .15s;
+}
+.rune img { flex: none; width: 48px; height: 48px; object-fit: contain; background: radial-gradient(#fff3, #fff0 70%); border-radius: 50%; transition: transform .15s; }
+.rune b { display: block; font: 800 14px system-ui; }
+.rune small { display: block; margin-top: 2px; font: 500 11px/1.25 system-ui; opacity: .8; }
+.rune:hover, .rune:focus-visible { border-color: var(--jaune); outline: none; }
+.rune:hover img { transform: scale(1.12); }
+.rune[aria-pressed=true] { border-color: var(--jaune); background: #4a3c12f2; box-shadow: inset 0 0 0 1px var(--jaune); }
+.rune[aria-pressed=true] b { color: var(--jaune); }
+.choisies { display: none; }
+@media (max-width: 900px) { .ligne > h3 { width: 82px; font-size: 13px; } .rune { gap: 5px; padding-right: 5px; } .rune img { width: 38px; height: 38px; } }
 
-/* ---------- Mode Rallye ---------- */
-.parcours { grid-template-columns: repeat(3, 1fr); gap: 8px; font-size: 13px; }
-.parcours .carte { cursor: default; border-color: #fff5; font-size: 12px; padding: 8px; }
-.parcours .carte b { font-size: 14px; }
-.parcours .carte svg { height: 54px; }
-.parcours .finie { opacity: .6; font-size: 16px; }
-.voitures { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; margin-bottom: 14px; }
-.voitures .carte { padding: 8px 16px; }
-.action:disabled { opacity: .4; cursor: default; }
+.contenu:has(.runes) .specialite { display: none; }
+@media (max-height: 690px) { .contenu:has(.runes) .fiche { display: none; } } /* pas la place au-dessus des runes */
+@media (max-width: 700px) { /* téléphone : les noms seulement, les effets des runes choisies dessous */
+  .fiche { position: static; width: 100%; margin-top: auto; padding: 8px 12px; }
+  .fiche h3 { margin-bottom: 6px; font-size: 20px; }
+  .fiche h3 small { display: inline; margin-left: 8px; font-size: 12px; }
+  .fiche ul { grid-template-columns: 1fr 1fr; gap: 6px 16px; }
+  .fiche li { font-size: 12px; }
+  .fiche .specialite { margin-top: 8px; padding-top: 6px; font-size: 12px; }
+  .specialite small { display: inline; margin-left: 6px; }
+  .contenu:has(.runes) .fiche { display: none; }
+  .vehicules { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; margin: 0; }
+  .vehicule { padding: 3px 4px 4px; }
+  .vehicule img { height: 42px; }
+  .vehicule b { font-size: 13px; }
+  .vehicule[aria-pressed=true] { transform: skewX(-8deg); }
+  .ligne { gap: 4px; margin-bottom: 5px; }
+  .ligne > h3 { display: none; }
+  .rune { flex-direction: column; justify-content: center; gap: 1px; padding: 3px 2px 5px; text-align: center; }
+  .rune b { font-size: 11px; line-height: 1.1; }
+  .rune small { display: none; }
+  .garage .action { font-size: 15px; padding: 10px 16px; }
+  .choisies { display: block; width: 100%; box-sizing: border-box; list-style: none; margin: 0; padding: 6px 10px; min-height: 60px; font-size: 12px; text-align: left; background: #14101fdd; border-radius: 12px; }
+}
+@media (max-height: 500px) { /* téléphone couché : tout doit tenir sans défiler */
+  #ecran.garage { padding: 8px 20px; }
+  .contenu:has(.runes) p, .rune small { display: none; }
+  .rune { padding: 1px 8px; }
+  .rune img { width: 30px; height: 30px; }
+  .rune b { font-size: 13px; }
+  .fiche { top: 8px; width: 230px; padding: 8px 12px; }
+  .fiche h3 { font-size: 18px; margin-bottom: 6px; }
+  .fiche h3 small, .fiche .specialite { display: none; }
+  .fiche ul { gap: 4px; }
+  .fiche li { font-size: 12px; }
+  .barre { height: 6px; margin-top: 1px; }
+  .vehicule { padding: 2px 4px; }
+  .vehicule img { height: 34px; }
+  .vehicule b { font-size: 12px; }
+  .garage .action { font-size: 15px; padding: 6px 16px; margin: 2px 4px; }
+}
+
+/* ---------- Compte ---------- */
+.connexion { width: min(380px, 100%); margin: 14px auto 0; padding: 18px 20px; box-sizing: border-box; background: #14101fdd; border-radius: 18px; text-align: left; }
+.bascule { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; padding: 4px; margin-bottom: 16px; background: #0006; border-radius: 12px; }
+.bascule button { padding: 9px 4px; font: 700 14px system-ui; color: #fff; background: none; border: 0; border-radius: 9px; cursor: pointer; }
+.bascule button[aria-pressed=true] { background: #fff; color: var(--encre); }
+.connexion label { display: block; margin-bottom: 12px; font: 700 14px system-ui; }
+.connexion input {
+  display: block; width: 100%; box-sizing: border-box; margin-top: 5px; padding: 11px 14px; font: 600 16px system-ui;
+  color: var(--encre); background: #fff; border: 0; border-radius: 10px; user-select: text; -webkit-user-select: text;
+}
+.connexion input:focus, .bascule button:focus-visible, .lien:focus-visible, .onglet:focus-visible, .action:focus-visible { outline: 3px solid var(--jaune); outline-offset: 2px; }
+.connexion .action { width: 100%; margin: 0; }
+.aide { margin: 0; font-size: 13px; line-height: 1.4; opacity: .85; }
+.avis { min-height: 1.3em; margin: 8px 0; font-weight: 700; color: #ffb3a3; }
+.action:disabled { opacity: .6; cursor: default; }
+.pilote { margin: 18px 0 0; }
+.lien { padding: 4px; font: inherit; color: var(--jaune); background: none; border: 0; text-decoration: underline; cursor: pointer; }
+
+/* ---------- Arrivée ---------- */
+.bilan { margin: 0 0 14px; font: italic 800 18px system-ui; }
+.bilan.record { color: var(--jaune); }
+.verdict { display: flex; align-items: center; justify-content: center; gap: 14px; min-height: 64px; margin-bottom: 14px; font: 700 17px system-ui; text-align: left; }
+.verdict:not(:empty) { width: fit-content; max-width: 100%; margin-inline: auto; padding: 8px 22px; box-sizing: border-box; background: #14101fcc; border-radius: 16px; }
+.verdict small { display: block; margin-top: 3px; font-weight: 500; font-size: 14px; opacity: .85; }
+.verdict em { color: #7be38b; }
+.verdict .medaille { width: 46px; height: 46px; font-size: 24px; }
 
 /* ---------- Classement ---------- */
-.onglets { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; margin-bottom: 14px; }
-.onglets .carte { padding: 6px 12px; font-size: 13px; }
-.tableau { margin: 0 auto 14px; max-width: 480px; min-height: 60px; }
-.tableau table { width: 100%; border-collapse: collapse; background: var(--panneau); border-radius: 12px; overflow: hidden; }
-.tableau th, .tableau td { padding: 7px 12px; text-align: left; }
-.tableau th { font-size: 12px; opacity: .75; }
-.tableau tbody tr { border-top: 1px solid #fff2; }
-.tableau td:last-child, .tableau th:last-child { text-align: right; font-variant-numeric: tabular-nums; font-weight: 700; }
-.tableau td small { display: block; opacity: .75; }
-.tableau .moi { background: #ffd23f33; }
-.publier { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 6px; }
-.publier[hidden] { display: none; }
-.publier input {
-  width: 180px; padding: 11px 14px; font: 600 16px system-ui; color: var(--encre); background: #fff;
-  border: 3px solid #fff; border-radius: 16px; user-select: text; -webkit-user-select: text;
+.m1 { --metal: #ffd23f; } .m2 { --metal: #d5dce6; } .m3 { --metal: #e39a5f; }
+.medaille {
+  flex: none; display: inline-grid; place-items: center; width: 26px; height: 26px; border-radius: 50%;
+  font: italic 900 14px system-ui; color: #fff; background: #fff2;
 }
-.publier input:focus { outline: 3px solid var(--jaune); }
-.avis { min-height: 1.2em; margin: 6px 0; font-weight: 700; }
+.medaille:is(.m1, .m2, .m3) { color: var(--encre); background: var(--metal); }
+
+#ecran.classement { background: linear-gradient(#1b1533, #4a2350 70%, #8d3f63); }
+.classement .contenu { width: min(1040px, 100%); }
+.palmares { display: grid; grid-template-columns: 220px minmax(0, 1fr); gap: 22px; margin-bottom: 14px; text-align: left; }
+.onglets { display: flex; flex-direction: column; gap: 4px; }
+.onglet {
+  display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 7px 8px 7px 14px;
+  font: 700 15px system-ui; color: #fff; background: none; border: 0; border-radius: 10px; cursor: pointer; white-space: nowrap;
+}
+.onglet:hover { background: #fff1; }
+.onglet[aria-pressed=true] { background: #fff; color: var(--encre); }
+.onglet[aria-pressed=true] .medaille:not(.m1, .m2, .m3) { color: var(--encre); background: #0002; }
+.onglet:first-child { margin-bottom: 8px; font: italic 900 18px system-ui; }
+
+/* Ce qu'il reste à faire pour gagner une place */
+.cible { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 14px 14px 14px 20px; background: #14101fcc; border-radius: 16px; }
+.cible b { display: block; font: italic 900 26px/1.15 system-ui; color: var(--jaune); }
+.cible span { display: block; margin-top: 3px; font-size: 15px; }
+.cible .action { flex: none; margin: 0; }
+sup { font-size: .65em; line-height: 0; }
+
+.podium { display: grid; grid-template-columns: repeat(3, 1fr); align-items: end; gap: 8px; margin: 18px 0 0; padding: 0; list-style: none; }
+.marche {
+  display: flex; flex-direction: column; align-items: center; min-width: 0; text-align: center;
+  animation: monter .5s cubic-bezier(.2, .8, .3, 1) both; animation-delay: calc((2 - var(--ordre)) * .12s);
+}
+.marche:nth-child(1) { order: 2; --haut: 92px; } .marche:nth-child(2) { order: 1; --haut: 62px; } .marche:nth-child(3) { order: 3; --haut: 42px; }
+.marche img { width: 100%; height: 84px; object-fit: contain; filter: drop-shadow(0 6px 5px #0007); }
+.marche:nth-child(1) img { height: 112px; }
+.marche b { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: 800 17px system-ui; }
+.marche.moi b::after, .poursuivants .moi b::after { content: 'toi'; margin-left: 6px; padding: 1px 7px; font: 700 12px system-ui; color: var(--encre); background: var(--jaune); border-radius: 9px; vertical-align: 2px; }
+.marche strong { font: italic 900 24px/1.2 system-ui; font-variant-numeric: tabular-nums; color: var(--metal); }
+.marche:nth-child(1) strong { font-size: 34px; }
+.marche small { min-height: 2.5em; margin: 2px 4px 8px; font-size: 12px; line-height: 1.25; opacity: .8; }
+.marche i {
+  display: grid; place-items: center; width: 100%; height: var(--haut); box-sizing: border-box;
+  font: italic 900 38px/1 system-ui; color: var(--encre); background: var(--metal); border-radius: 10px 10px 0 0;
+}
+.marche.libre b { margin-bottom: 8px; opacity: .8; }
+.marche.libre i { color: var(--metal); background: none; border: 2px dashed var(--metal); border-bottom: 0; opacity: .7; }
+@keyframes monter { from { opacity: 0; transform: translateY(40px); } }
+@media (prefers-reduced-motion: reduce) { .marche { animation: none; } }
+
+/* Le fond de chaque ligne montre à quel point le pilote est proche du premier */
+.poursuivants { margin: 0; padding: 0; list-style: none; background: #14101fcc; border-radius: 0 0 14px 14px; overflow: hidden; }
+.poursuivants li {
+  display: grid; grid-template-columns: 30px auto minmax(0, 1fr) auto 84px; align-items: center; gap: 10px; padding: 6px 16px 6px 10px;
+  background: linear-gradient(#fff1, #fff1) 0 / var(--part) 100% no-repeat; border-top: 1px solid #fff1;
+}
+.poursuivants i { font: italic 900 18px system-ui; text-align: center; }
+.poursuivants img { width: 58px; height: 32px; object-fit: contain; }
+.poursuivants li > span:not(.ecart) { grid-column: 3; min-width: 0; }
+.poursuivants b { font-weight: 700; }
+.poursuivants small { display: block; font-size: 12px; opacity: .75; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.poursuivants .ecart { font-size: 14px; opacity: .8; }
+.poursuivants .ecart, .poursuivants strong { font-variant-numeric: tabular-nums; text-align: right; white-space: nowrap; }
+.poursuivants .moi { background-color: #ffd23f33; }
+.poursuivants .coupure { display: block; padding: 0; text-align: center; opacity: .6; }
+.tableau > .aide { margin-top: 12px; }
+
+@media (max-width: 760px) { /* téléphone : les circuits défilent au-dessus */
+  #ecran.classement { padding: 14px 12px; }
+  .palmares { grid-template-columns: minmax(0, 1fr); gap: 12px; }
+  .onglets { position: relative; flex-direction: row; gap: 6px; overflow-x: auto; margin: 0 -12px; padding: 4px 12px; scrollbar-width: none; }
+  .onglet { flex: none; background: #fff1; }
+  .onglet:first-child { margin: 0; font-size: 16px; }
+  .cible { flex-wrap: wrap; padding: 12px 14px; }
+  .cible b { font-size: 22px; }
+  .cible .action { width: 100%; }
+  .marche strong { font-size: 19px; }
+  .marche:nth-child(1) strong { font-size: 25px; }
+  .marche img { height: 58px; }
+  .marche:nth-child(1) img { height: 76px; }
+  .marche small { font-size: 11px; }
+  .poursuivants li { grid-template-columns: 24px auto minmax(0, 1fr) auto; gap: 8px; padding-right: 12px; }
+  .poursuivants .ecart { display: none; }
+  .poursuivants img { width: 44px; }
+  .contenu .action { font-size: 16px; padding: 11px 18px; }
+}

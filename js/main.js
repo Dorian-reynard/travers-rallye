@@ -1,10 +1,10 @@
 // Point d'entrée : branche les événements et fait tourner la boucle du jeu.
-import { jeu, recommencerCourse } from './jeu.js';
-import { VOITURES } from './donnees/voitures.js';
-import { creerVoiture } from './voiture/modele.js';
+import { jeu, preparerCourse } from './jeu.js';
+import { preparerMiniatures } from './interface/miniatures.js';
 import { ecouterCommandes } from './commandes.js';
 import { demarrerSons, couperSons } from './sons.js';
 import { ecranAccueil, ecranPause, ecranResultats, auGarage } from './interface/menus.js';
+import { ouvrirSession } from './interface/connexion.js';
 import { dessinerGarage } from './interface/garage.js';
 
 const DUREE_MAX_IMAGE = .033;    // évite les bonds quand l'ordinateur ralentit
@@ -15,9 +15,15 @@ addEventListener('keydown', demarrerSons);
 addEventListener('pointerdown', demarrerSons);
 
 addEventListener('keydown', e => {
-  if (jeu.enPause) return;
+  if (jeu.enPause) {
+    // R recommence aussi depuis la pause et l'arrivée, sauf si on est en train d'écrire
+    if (e.key.toLowerCase() === 'r' && !e.repeat && !e.metaKey && !e.ctrlKey && e.target.tagName !== 'INPUT') {
+      document.querySelector('#ecran [data-action=recommencer]')?.click();
+    }
+    return;
+  }
   if (e.key === 'Escape') ecranPause();
-  else if (e.key.toLowerCase() === 'r') recommencerCourse();
+  else if (e.key.toLowerCase() === 'r') preparerCourse();
 });
 
 const boutonMenu = document.getElementById('bouton-menu');
@@ -26,8 +32,8 @@ boutonMenu.addEventListener('click', () => {
   if (!jeu.enPause) ecranPause();
 });
 
-for (const voiture of VOITURES) creerVoiture(voiture).catch(console.error); // préchargées pour le garage
-ecranAccueil();
+preparerMiniatures().catch(console.error); // charge aussi les voitures, pour le garage
+ouvrirSession(ecranAccueil);
 
 let instantPrecedent, depuisArrivee = 0;
 

@@ -3,7 +3,9 @@
 export const commandes = { gaz: false, frein: false, gauche: false, droite: false, turbo: false };
 
 const TOUCHES = {
-  z: 'gaz', s: 'frein', q: 'gauche', d: 'droite', ' ': 'turbo',
+  z: 'gaz', q: 'gauche', // clavier AZERTY
+  w: 'gaz', a: 'gauche', // clavier QWERTY
+  s: 'frein', d: 'droite', ' ': 'turbo',
   arrowup: 'gaz', arrowdown: 'frein', arrowleft: 'gauche', arrowright: 'droite',
 };
 

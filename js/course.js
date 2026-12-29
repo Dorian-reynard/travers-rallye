@@ -6,15 +6,15 @@ import { creerParticules, creerTracesPneus, creerFlou, COULEURS_TURBO } from './
 import { creerEtatDepart, avancerVoiture, TURBO } from './physique.js';
 import { sonsDeConduite, sonDeChoc, sonDeTurbo } from './sons.js';
 import { lireRecord, enregistrerRecord, formaterTemps } from './records.js';
+import { publierSiMieux } from './compte.js';
 import { rendu, ajusterTaille } from './rendu.js';
-import { tempsTotal } from './rallye.js';
 import { commandes } from './commandes.js';
 import { creerMiniCarte } from './interface/minicarte.js';
 
 const GLISSE_VISIBLE = 60; // vitesse latérale à partir de laquelle les pneus marquent
 const AIDE = matchMedia('(pointer: coarse)').matches
   ? 'Tourne près des bords : dérapage\nJauge pleine : Turbo !'
-  : 'ZQSD : conduire. Espace : turbo. R : recommencer\nTourne près des bords pour déraper et remplir la jauge';
+  : 'ZQSD ou WASD : conduire. Espace : turbo. R : recommencer\nTourne près des bords pour déraper et remplir la jauge';
 let aideVue = false; // l'aide ne s'affiche qu'à la première course
 
 const affichage = {
@@ -25,8 +25,7 @@ const affichage = {
 };
 
 // monde : circuit chargé (circuit/monde.js) ; modeles : deux exemplaires de la voiture
-// rallye : le rallye en cours, ou null. Un temps de rallye n'est jamais un record : les pièces y sont plus fortes.
-export function creerCourse(monde, voiture, modeles, rallye) {
+export function creerCourse(monde, voiture, modeles, runes) {
   const { circuit, trace, relief } = monde;
   const scene = creerScene();
   const soleil = creerSoleil(scene);
@@ -43,13 +42,11 @@ export function creerCourse(monde, voiture, modeles, rallye) {
   const etat = creerEtatDepart(trace, relief);
   const poursuite = creerCameraPoursuite(etat.angle);
   const enregistreur = creerEnregistreur();
-  const retard = rallye?.retard ?? 0; // déjà perdu avant d'être reparti du départ
-  let temps = retard, partie = false, arrivee = false;
+  let temps = 0, partie = false, arrivee = false;
   let record = ancienRecord?.temps;
+  let publication = null; // promesse : la réponse du serveur au temps envoyé
   let message = AIDE, dureeMessage = aideVue ? 0 : 5;
   aideVue = true;
-  const avantCourse = rallye && `Rallye ${rallye.temps.length + 1}/${rallye.speciales.length} · `;
-  const totalAvant = rallye && tempsTotal(rallye);
   let etaitPleine = true, poussait = false;
 
   function simuler(dt) {
@@ -76,11 +73,13 @@ export function creerCourse(monde, voiture, modeles, rallye) {
 
   function terminer() {
     arrivee = true;
-    const nouveauRecord = !rallye && (!record || temps < record);
+    const nouveauRecord = !record || temps < record;
     if (nouveauRecord) {
       record = temps;
-      enregistrerRecord(circuit, voiture, temps, enregistreur.images);
+      enregistrerRecord(circuit, voiture, temps, enregistreur.images, runes);
     }
+    publication = publierSiMieux(circuit, voiture, runes, temps);
+    publication.catch(() => {}); // l'écran des résultats montre l'erreur éventuelle
     message = `${nouveauRecord ? 'Nouveau record !' : 'Arrivée !'} ${formaterTemps(temps)}`;
     dureeMessage = Infinity;
   }
@@ -118,13 +117,13 @@ export function creerCourse(monde, voiture, modeles, rallye) {
     modeles.joueur.rotation.y = -etat.angle;
     poursuite.suivre(etat, monde, dt, poussait);
     soleil.suivre(etat);
-    fantome.afficher(partie, temps - retard);
+    fantome.afficher(partie, temps);
     miniCarte.afficher(modeles);
     particules.animer(dt);
     flou.dessiner(scene, poursuite.camera, Math.hypot(etat.vx, etat.vz) + (poussait ? 250 : 0));
 
     affichage.chrono.textContent = temps.toFixed(2) + ' s';
-    affichage.record.textContent = rallye ? avantCourse + formaterTemps(totalAvant + temps) : 'Record ' + formaterTemps(record);
+    affichage.record.textContent = 'Record ' + formaterTemps(record);
     affichage.message.textContent = dureeMessage > 0 ? message : '';
 
     // Jauge : bleue en se remplissant, orange une fois pleine, puis elle se vide pendant la poussée
@@ -135,8 +134,10 @@ export function creerCourse(monde, voiture, modeles, rallye) {
   }
 
   return {
-    etat, monde, // utiles pour tester depuis la console
+    runes, etat, monde, // utiles pour tester depuis la console
     get temps() { return temps; },
+    get ancienTemps() { return ancienRecord?.temps; },
+    get publication() { return publication; },
     get arrivee() { return arrivee; },
     avancer(dt) {
       simuler(dt);

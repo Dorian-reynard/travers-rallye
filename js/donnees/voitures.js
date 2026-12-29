@@ -16,12 +16,10 @@ const STATS = {
   'Verglas': v => v.adherence * v.verglas,
 };
 
-// [nom, valeur de 0 à 100] : la moins bonne voiture est à 20, la meilleure à 100.
-// Une voiture équipée peut faire un peu mieux ou un peu moins bien.
+// [nom, valeur de 0 à 100] : la moins bonne voiture est à 20, la meilleure à 100
 export function jauges(voiture) {
   return Object.entries(STATS).map(([nom, calcul]) => {
     const valeurs = VOITURES.map(calcul), min = Math.min(...valeurs), max = Math.max(...valeurs);
-    const valeur = 20 + 80 * (calcul(voiture) - min) / (max - min || 1);
-    return [nom, Math.max(4, Math.min(120, valeur))];
+    return [nom, 20 + 80 * (calcul(voiture) - min) / (max - min || 1)];
   });
 }

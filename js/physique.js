@@ -44,7 +44,7 @@ const borner = (valeur, min, max) => Math.max(min, Math.min(max, valeur));
 // Une voiture est avantagée sur son type de circuit : un peu plus de moteur, et moins freinée hors piste.
 const BONUS_MOTEUR = 1.03, BONUS_HORS_PISTE = .9;
 
-// Les réglages communs à toutes les voitures, que seules les pièces changent
+// Les réglages communs à toutes les voitures, que seules les runes changent
 const DE_SERIE = {
   elanChoc: .45,       // part de la vitesse gardée après un choc contre un arbre ou un rocher
   rebondChoc: 1.5,     // 1 : la voiture glisse le long de l'obstacle ; au-dessus, elle rebondit
@@ -56,11 +56,11 @@ const DE_SERIE = {
   jaugeParChoc: 0,     // part de la jauge gagnée à chaque vrai choc
 };
 
-// Monte des pièces (donnees/pieces.json, donnees/bonus.json) : chaque effet multiplie un réglage
-// de la voiture, chaque ajout s'y additionne. « build » est un objet ou une liste de pièces.
-export function equiper(voiture, build) {
+// Applique les runes (donnees/runes.json) : chaque effet multiplie un réglage de la voiture,
+// chaque ajout s'y additionne.
+export function equiper(voiture, runes) {
   const equipee = { ...DE_SERIE, ...voiture };
-  for (const { effets, ajouts = {} } of Object.values(build)) {
+  for (const { effets, ajouts = {} } of runes) {
     for (const [reglage, facteur] of Object.entries(effets)) equipee[reglage] *= facteur;
     for (const [reglage, ajout] of Object.entries(ajouts)) equipee[reglage] += ajout;
   }
@@ -185,7 +185,7 @@ function remplirJauge(etat, voiture, { laterale, vitesse, choc, obstacles }, dt)
   }
   if (choc.length) return false;
   // Seulement au sol et sur la route : en l'air, on pourrait enchaîner les turbos sans jamais retomber
-  // (une pièce du rallye le permet : voir jaugeAir)
+  // (la rune Planeur le permet : voir jaugeAir)
   const rythme = etat.enLair ? voiture.jaugeAir : etat.horsPiste ? 0 : 1;
   if (rythme && !etat.turbo && vitesse > 100) {
     const gain = rythme * (etat.derape && Math.abs(laterale) > GLISSE_DERAPAGE ? TURBO.derapage * voiture.gainDerapage : 1);

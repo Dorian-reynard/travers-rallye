@@ -37,7 +37,26 @@ function creerMatiere(m) {
   const pbr = m.pbrMetallicRoughness || {}, base = pbr.baseColorFactor || [1, 1, 1, 1];
   const reglages = { color: couleurEcran(base), transparent: base[3] < 1, opacity: base[3], side: THREE.DoubleSide };
   if (m.emissiveFactor) return new THREE.MeshBasicMaterial(reglages);
-  const colorees = ['Sol', 'Route'].includes(m.name); // couleurs peintes sur les sommets
+  const colorees = ['Sol', 'Route', 'Falaise'].includes(m.name); // couleurs peintes sur les sommets
   if (colorees) reglages.color = new THREE.Color('#ffffff');
-  return new THREE.MeshLambertMaterial({ ...reglages, vertexColors: colorees });
+  const matiere = new THREE.MeshLambertMaterial({ ...reglages, vertexColors: colorees });
+  if (m.name === 'Falaise') degagerLaVue(matiere);
+  return matiere;
+}
+
+// La roche des falaises n'est qu'un décor que la voiture traverse : elle ne doit jamais la cacher.
+// Elle est invisible de l'intérieur, et percée d'un trou entre la caméra et la voiture.
+function degagerLaVue(matiere) {
+  Object.assign(matiere, { side: THREE.FrontSide, shadowSide: THREE.DoubleSide });
+  matiere.onBeforeCompile = programme => {
+    programme.vertexShader = programme.vertexShader
+      .replace('void main() {', 'varying vec3 vVue;\nvoid main() {')
+      .replace('#include <project_vertex>', '#include <project_vertex>\nvVue = mvPosition.xyz;');
+    // Vue de la caméra de poursuite, la voiture est environ 141 devant et 22 plus bas (voir ambiance.js)
+    programme.fragmentShader = programme.fragmentShader
+      .replace('void main() {', `varying vec3 vVue;
+        void main() {
+          float devant = -vVue.z / 141.;
+          if (devant < .95 && length(vVue.xy - vec2(0., -22.) * devant) < 18. + 40. * devant) discard;`);
+  };
 }

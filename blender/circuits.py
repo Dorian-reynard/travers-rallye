@@ -26,6 +26,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from commun import *
 
 DEMI_ROUTE = 90
+STRATE = 50                                 # épaisseur d'une couche de roche, dans les falaises
 COLONNES, LIGNES = 170, 150                 # mailles du terrain, comme dans le jeu d'origine
 XMIN, XMAX, ZMIN, ZMAX = -1200, 4000, -1250, 3350
 
@@ -113,6 +114,7 @@ class Circuit:
         self.alea = np.random.default_rng(sum(map(ord, c['id'])))
         self.m = dict(
             sol=matiere('Sol', rugosite=.95, couleur_sommets=True), route=matiere('Route', rugosite=.95, couleur_sommets=True),
+            falaise=matiere('Falaise', rugosite=.95, couleur_sommets=True),
             roche=matiere('Roche', c['couleurs'][2], .95), bois=matiere('Bois', '#6b4a33', .9), bois2=matiere('Bois_clair', '#8f6a48', .9),
             pierre=matiere('Pierre', '#75656c', .95), pierre2=matiere('Pierre_claire', '#93858a', .95),
             acier=matiere('Acier', '#565d6b', .5, .3), blanc=matiere('Blanc', '#f4f4f4', .6), rouge=matiere('Rouge', '#d8342c', .6),
@@ -165,7 +167,76 @@ class Circuit:
         clair, fonce, roche, neige = (np.array(lineaire(k)) for k in (*self.c['couleurs'], '#fff1e8'))
         C = np.where((n > .5)[:, None], clair, fonce)
         C = np.where((h - hr[F].mean(1) + n * 120 > 180)[:, None], roche, C)
-        return np.where((h + n * 160 > 780)[:, None], neige, C)
+        C = np.where((h + n * 160 > 780)[:, None], neige, C)
+        # Tout ce qui est raide est en roche : les falaises ne se distinguent plus du reste de la montagne
+        a, b, c = S[F].transpose(1, 0, 2)
+        normale = np.cross(b - a, c - a)
+        raide = np.abs(normale[:, 2]) < .5 * np.linalg.norm(normale, axis=1)
+        return np.where(raide[:, None], roche * (.72 + .5 * n)[:, None], C)
+
+    # ---------- Falaises ----------
+    def falaises(self):
+        """Habille de roche les endroits où la hauteur saute d'un coup, et les flancs des tunnels.
+        Ce n'est qu'un décor, sans « rayon » : la voiture passe toujours au travers, mais ça ne se devine plus."""
+        r = np.random.default_rng(7 + sum(map(ord, self.c['id'])))  # à part, pour ne pas déplacer le reste du décor
+        xs, zs = np.linspace(XMIN, XMAX, COLONNES + 1), np.linspace(ZMIN, ZMAX, LIGNES + 1)
+        X, Z = np.meshgrid(xs, zs)
+        H, d, _ = self.relief(X, Z)
+        pente_z, pente_x = np.gradient(H, zs, xs)
+        blocs = []
+
+        def colonne(bas, haut, nx, nz, sortie=0.):
+            """Empile des strates entre deux points (x, y, z), tournées vers (nx, nz)"""
+            (x0, y0, z0), (x1, y1, z1) = bas, haut
+            penche = 10 * math.sin(x0 * .006 + z0 * .009)       # les strates ne sont pas tout à fait à plat
+            k = math.floor((y0 - 12 - penche) / STRATE)
+            while k * STRATE + penche < y1 - 4:
+                y = k * STRATE + penche
+                f = min(1, max(0, (y + STRATE / 2 - y0) / max(1, y1 - y0)))
+                # Une avancée commune à toute la strate, plus un peu de hasard ; le pied s'évase
+                avance = 9 + 7 * math.sin(k * 2.4) + r.uniform(-9, 14) + 14 * max(0, 1 - (y - y0) / 45) + sortie
+                blocs.append((x0 + (x1 - x0) * f, z0 + (z1 - z0) * f, math.atan2(nz, nx) + r.uniform(-.38, .38),
+                              r.uniform(28, 50), y, min(y + STRATE * r.uniform(1.02, 1.4), y1 + 1.5), avance, k))
+                k += 1
+
+        for dj, di in ((0, 1), (1, 0)):                         # voisins en x, puis en z
+            A, B = np.s_[:LIGNES + 1 - dj, :COLONNES + 1 - di], np.s_[dj:, di:]
+            for j, i in np.argwhere((np.abs(H[B] - H[A]) > 50) & (np.minimum(d[A], d[B]) > 128)):
+                if (i + j) % 2:                                 # un point sur deux suffit, les blocs se recouvrent
+                    continue
+                p, q = (j, i), (j + dj, i + di)
+                if H[p] > H[q]:
+                    p, q = q, p
+                nx, nz = -(pente_x[p] + pente_x[q]), -(pente_z[p] + pente_z[q])
+                l = math.hypot(nx, nz) or 1
+                colonne((X[p], H[p], Z[p]), (X[q], H[q], Z[q]), nx / l, nz / l)
+
+        for a, b in self.zones('tunnels'):                      # le tunnel semble creusé dans un éperon rocheux
+            for i in np.arange(a + 2.5, b - 2, .8):
+                ux, uz = self.t.direction(int(i))
+                for s in (1, -1):
+                    x, y, z = self.t.bord(i, s * 156)      # l'arrière des blocs s'arrête à la paroi, sans entrer dans le tunnel
+                    x2, _, z2 = self.t.bord(i, s * 148)
+                    if self.t.proche(np.array([x]), np.array([z]))[0][0] > 146:
+                        colonne((x, y - 14, z), (x2, y + 112 + 14 * math.sin(i * 1.7), z2), -uz * s, ux * s)
+        if not blocs:
+            return
+
+        # Chaque bloc : huit coins un peu de travers, quatre faces (le dos et le dessous ne se voient pas)
+        S, F, C = [], [], []
+        clair, _, roche = (np.array(lineaire(k)) for k in self.c['couleurs'])
+        for x, z, angle, demi, y0, y1, avance, k in blocs:
+            c, s, n = math.cos(angle), math.sin(angle), len(S)
+            for y, recul in ((y0, 0), (y1, r.uniform(4, 14))):
+                for u, w in ((avance - recul, -demi), (avance - recul, demi), (-34, demi), (-34, -demi)):
+                    u, w, h = u + r.uniform(-9, 7), w + r.uniform(-7, 7), y - r.uniform(0, 11)
+                    S.append(((x + c * u - s * w) / 10, -(z + s * u + c * w) / 10, h / 10))
+            for a, b, e, g in ((0, 1, 5, 4), (4, 5, 6, 7), (1, 2, 6, 5), (3, 0, 4, 7)):
+                F += [(n + a, n + e, n + b), (n + a, n + g, n + e)]     # deux facettes par face, tournées vers l'extérieur
+            ton = roche * (.82 + .16 * math.sin(k * 2.1) + r.uniform(-.07, .07))
+            dessus = clair * .9 if r.random() < .55 else ton * 1.12
+            C += [ton, ton * r.uniform(.86, 1.1), dessus, dessus * .95, ton * .93, ton * .93, ton * .9, ton * .9]
+        self.maillage_rapide('Falaises', np.array(S), np.array(F), np.clip(C, 0, 1), self.m['falaise'])
 
     def maillage_rapide(self, nom, S, F, C, mat):
         me = bpy.data.meshes.new(nom)
@@ -441,7 +512,7 @@ class Circuit:
             self.surface('Ligne', S, F, [m['blanc'], m['noir']], I)
 
     def construire(self):
-        self.terrain(); self.route(); self.decor(); self.ponts(); self.tunnels(); self.portiques()
+        self.terrain(); self.falaises(); self.route(); self.decor(); self.ponts(); self.tunnels(); self.portiques()
 
 
 def principal():
