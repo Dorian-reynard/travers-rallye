@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="description" content="Jeu de rallye en montagne en 3D : des spéciales chronométrées à monter en glissant.">
+  <title>Travers : rallye de montagne</title>
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+  <div id="jeu">
+    <canvas id="vue"></canvas>
+
+    <div id="bandeau"><span id="chrono">0.00 s</span><span id="record">Record --</span></div>
+    <svg id="minicarte" viewBox="0 0 100 100" aria-hidden="true"></svg>
+    <button id="bouton-menu">☰ Menu</button>
+    <div id="message"></div>
+    <div id="turbo"><i></i></div>
+
+    <!-- Boutons tactiles : data-commande correspond aux noms utilisés dans js/commandes.js -->
+    <button class="tactile" data-commande="gauche" style="left:14px" aria-label="Gauche">◀</button>
+    <button class="tactile" data-commande="droite" style="left:94px" aria-label="Droite">▶</button>
+    <button class="tactile" data-commande="turbo" style="right:94px">Turbo</button>
+    <button class="tactile" data-commande="frein" style="right:14px; bottom:96px">Frein</button>
+    <button class="tactile" data-commande="gaz" style="right:14px">Gaz</button>
+
+    <!-- Les menus sont écrits ici par js/interface/menus.js -->
+    <div id="ecran"></div>
+  </div>
+
+  <!-- three.js crée la variable globale THREE, utilisée par tous les modules -->
+  <script src="vendor/three.min.js"></script>
+  <script type="module" src="js/main.js"></script>
+</body>
+</html>

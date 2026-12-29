@@ -1,0 +1,151 @@
+:root {
+  --jaune: #ffd23f;
+  --encre: #222;
+  --panneau: #14101f99;
+  box-sizing: border-box;
+  padding-top: env(safe-area-inset-top, 0px);
+  padding-bottom: env(safe-area-inset-bottom, 0px);
+}
+html, body {
+  margin: 0; height: 100%; overflow: hidden;
+  background: #3d4148; color: #fff; font-family: system-ui, sans-serif;
+  touch-action: none; user-select: none; -webkit-user-select: none;
+}
+#jeu { position: relative; height: 100%; }
+canvas { display: block; width: 100%; height: 100%; }
+
+/* ---------- Pendant la course ---------- */
+#bandeau {
+  position: absolute; top: 10px; left: 176px; right: 14px; /* à droite de la mini-carte */
+  display: flex; justify-content: space-between;
+  font-weight: 800; font-style: italic; font-size: 22px;
+  text-shadow: 2px 2px #000; pointer-events: none;
+}
+#minicarte {
+  position: absolute; top: 10px; left: 12px; width: 150px; height: 150px;
+  background: #0006; border-radius: 14px; pointer-events: none;
+}
+#minicarte polyline { fill: none; stroke-linejoin: round; stroke-linecap: round; }
+#minicarte .contour { stroke: #0009; stroke-width: 6; }
+#minicarte .route { stroke: #fff; stroke-width: 3; }
+#minicarte .arrivee { fill: #fff; stroke: var(--encre); stroke-width: 1.5; }
+#minicarte .fantome { fill: #7fd8ff; stroke: var(--encre); stroke-width: 1.5; }
+#minicarte .joueur { fill: var(--jaune); stroke: var(--encre); stroke-width: 1.5; stroke-linejoin: round; }
+@media (max-width: 600px), (max-height: 500px) {
+  #minicarte { width: 110px; height: 110px; }
+  #bandeau { left: 134px; font-size: 16px; white-space: nowrap; }
+}
+#message {
+  position: absolute; top: 190px; width: 100%; text-align: center;
+  font: italic 900 30px system-ui; color: var(--jaune);
+  text-shadow: 2px 2px #000; pointer-events: none; white-space: pre-line;
+}
+/* Jauge du turbo : elle bat quand elle est pleine */
+#turbo {
+  position: absolute; bottom: 40px; left: 50%; width: 220px; height: 14px; margin-left: -110px;
+  background: #0008; border: 2px solid #fff; border-radius: 9px; overflow: hidden; pointer-events: none;
+}
+#turbo i { display: block; height: 100%; opacity: .9; }
+#turbo.pleine { animation: pleine .7s ease-in-out infinite alternate; }
+@keyframes pleine { to { transform: scale(1.06); box-shadow: 0 0 16px #ff8a1f; } }
+@media (prefers-reduced-motion: reduce) { #turbo.pleine { animation: none; } }
+@media (pointer: coarse) { #turbo { bottom: 190px; } } /* au-dessus des boutons tactiles */
+#bouton-menu {
+  position: absolute; top: 44px; right: 12px; padding: 6px 12px;
+  font: 700 13px system-ui; color: #fff; background: #0007;
+  border: 2px solid #fff; border-radius: 14px; cursor: pointer;
+}
+.tactile {
+  position: absolute; bottom: 16px; width: 68px; height: 68px;
+  font: 800 18px system-ui; color: #fff; background: #0006;
+  border: 3px solid #fff; border-radius: 50%; touch-action: none;
+}
+/* Souris disponible : pas besoin des boutons tactiles */
+@media (hover: hover) and (pointer: fine) { .tactile { display: none; } }
+
+/* Un menu est ouvert : on cache ce qui ne sert qu'en course */
+#jeu:has(#ecran:not([hidden])) :is(.tactile, #bandeau, #minicarte, #message, #turbo, #bouton-menu) { display: none; }
+
+/* ---------- Menus ---------- */
+#ecran {
+  position: absolute; inset: 0; z-index: 2; overflow: auto;
+  display: flex; padding: 20px; box-sizing: border-box;
+  background: linear-gradient(#2b2150ee, #8d3f63ee 60%, #e0784aee);
+}
+#ecran[hidden] { display: none; }
+.contenu { margin: auto; width: min(760px, 100%); text-align: center; }
+.contenu h1 {
+  margin: 0 0 6px; font: italic 900 clamp(36px, 9vw, 72px) system-ui;
+  color: var(--jaune); text-shadow: 4px 4px #0008;
+}
+.contenu h2 { margin: 0 0 16px; font: italic 900 28px system-ui; }
+
+.carte, .action {
+  font: 600 14px system-ui; color: #fff; background: var(--panneau);
+  border: 3px solid #fff5; border-radius: 16px; padding: 12px; cursor: pointer;
+}
+.carte:hover, .carte:focus-visible, .carte[aria-pressed=true] { border-color: var(--jaune); }
+.carte b { display: block; font-size: 17px; margin: 4px 0; }
+.carte svg { width: 100%; height: 70px; }
+.action { font-size: 18px; margin: 4px; padding: 12px 26px; }
+.action.principale { background: var(--jaune); border-color: var(--jaune); color: var(--encre); }
+
+.grille {
+  display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+  gap: 12px; margin-bottom: 16px;
+}
+
+/* ---------- Garage : fond transparent, la voiture 3D est derrière ---------- */
+#ecran.garage { background: none; touch-action: none; cursor: grab; }
+.garage .contenu {
+  display: flex; flex-direction: column; align-items: center; gap: 8px;
+  min-height: 100%; margin: 0 auto;
+}
+.garage h2 { margin: 0; text-shadow: 3px 3px #000; }
+.garage .carte { padding: 8px 16px; }
+.fiche { margin-top: auto; width: 230px; background: #14101fcc; border-radius: 14px; padding: 10px; }
+.jauge { display: flex; align-items: center; gap: 8px; font-size: 12px; }
+.jauge span { width: 76px; flex: none; text-align: left; }
+.specialite { margin: 6px 0 0; font-weight: 700; color: var(--jaune); }
+.specialite small { font-weight: 400; color: #fff; }
+.favorite { color: var(--jaune); }
+.jauge i { height: 7px; border-radius: 4px; background: var(--jaune); }
+
+/* ---------- Choix des pièces ---------- */
+.contenu h3 { margin: 10px 0 6px; font: italic 800 18px system-ui; }
+.pieces { grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 8px; }
+.piece span { display: block; font-size: 12px; margin-top: 4px; }
+.plus { color: #a8f0b0; }
+.moins { color: #ffc2b3; }
+.carte.piece[aria-pressed=true] { background: #14101fdd; }
+.fiche.equipee { margin: 0 auto 10px; }
+
+/* ---------- Mode Rallye ---------- */
+.parcours { grid-template-columns: repeat(3, 1fr); gap: 8px; font-size: 13px; }
+.parcours .carte { cursor: default; border-color: #fff5; font-size: 12px; padding: 8px; }
+.parcours .carte b { font-size: 14px; }
+.parcours .carte svg { height: 54px; }
+.parcours .finie { opacity: .6; font-size: 16px; }
+.voitures { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; margin-bottom: 14px; }
+.voitures .carte { padding: 8px 16px; }
+.action:disabled { opacity: .4; cursor: default; }
+
+/* ---------- Classement ---------- */
+.onglets { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; margin-bottom: 14px; }
+.onglets .carte { padding: 6px 12px; font-size: 13px; }
+.tableau { margin: 0 auto 14px; max-width: 480px; min-height: 60px; }
+.tableau table { width: 100%; border-collapse: collapse; background: var(--panneau); border-radius: 12px; overflow: hidden; }
+.tableau th, .tableau td { padding: 7px 12px; text-align: left; }
+.tableau th { font-size: 12px; opacity: .75; }
+.tableau tbody tr { border-top: 1px solid #fff2; }
+.tableau td:last-child, .tableau th:last-child { text-align: right; font-variant-numeric: tabular-nums; font-weight: 700; }
+.tableau td small { display: block; opacity: .75; }
+.tableau .moi { background: #ffd23f33; }
+.publier { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 6px; }
+.publier[hidden] { display: none; }
+.publier input {
+  width: 180px; padding: 11px 14px; font: 600 16px system-ui; color: var(--encre); background: #fff;
+  border: 3px solid #fff; border-radius: 16px; user-select: text; -webkit-user-select: text;
+}
+.publier input:focus { outline: 3px solid var(--jaune); }
+.avis { min-height: 1.2em; margin: 6px 0; font-weight: 700; }

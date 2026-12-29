@@ -1,0 +1,12 @@
+[
+  { "id": "herbe", "nom": "Pneus d'herbe", "texte": "Bien moins freiné hors piste", "effets": { "horsPiste": 0.84 } },
+  { "id": "clous", "nom": "Clous", "texte": "Le verglas ne glisse presque plus", "besoin": "verglas", "effets": { "verglas": 4 } },
+  { "id": "route", "nom": "Pneus de route", "texte": "Plus rapide et mieux accroché sur la route", "effets": { "frottement": 0.85, "adherence": 1.2 } },
+  { "id": "moteur", "nom": "Moteur affûté", "texte": "Meilleure accélération, partout", "effets": { "acceleration": 1.08 } },
+  { "id": "derapage", "nom": "Dynamo", "texte": "Déraper remplit la jauge deux fois plus vite", "effets": { "gainDerapage": 2 } },
+  { "id": "frolement", "nom": "Aimant à danger", "texte": "Frôler un arbre ou un rocher remplit la moitié de la jauge", "effets": { "gainFrolement": 3.4 } },
+  { "id": "planeur", "nom": "Planeur", "texte": "La jauge se remplit aussi en l'air, et la voiture y tourne mieux", "effets": { "directionAir": 2 }, "ajouts": { "jaugeAir": 1 } },
+  { "id": "ressort", "nom": "Pare-chocs à ressort", "texte": "Un choc remplit un tiers de la jauge et te freine moins", "effets": { "elanChoc": 1.7, "rebondChoc": 0.7, "jaugeChoc": 2 }, "ajouts": { "jaugeParChoc": 0.34 } },
+  { "id": "reservoir", "nom": "Grand réservoir", "texte": "Le turbo dure moitié plus longtemps", "effets": { "dureeTurbo": 1.5 } },
+  { "id": "nitro", "nom": "Nitro instable", "texte": "Le turbo pousse beaucoup plus fort", "risque": "Un choc vide la jauge", "effets": { "forceTurbo": 1.6, "jaugeChoc": 0 } }
+]

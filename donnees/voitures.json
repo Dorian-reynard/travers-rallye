@@ -1,0 +1,74 @@
+[
+  {
+    "id": "lynx",
+    "nom": "Lynx (rallye polyvalente)",
+    "couleur": "#1f5fd0",
+    "acceleration": 484,
+    "frottement": 0.45,
+    "adherence": 1.4,
+    "maniabilite": 2.8,
+    "specialite": "bosses",
+    "horsPiste": 3.35,
+    "verglas": 0.2
+  },
+  {
+    "id": "fleche",
+    "nom": "Flèche (GT rapide)",
+    "couleur": "#d8342c",
+    "acceleration": 540,
+    "frottement": 0.38,
+    "adherence": 1.35,
+    "maniabilite": 2.65,
+    "specialite": "prairie",
+    "horsPiste": 4.35,
+    "verglas": 0.15
+  },
+  {
+    "id": "chamois",
+    "nom": "Chamois (tout-terrain, accrocheur)",
+    "couleur": "#2e9e5b",
+    "acceleration": 412,
+    "frottement": 0.48,
+    "adherence": 1.7,
+    "maniabilite": 2.8,
+    "specialite": "neige",
+    "horsPiste": 2.5,
+    "verglas": 0.24
+  },
+  {
+    "id": "bison",
+    "nom": "Bison (pick-up du désert)",
+    "couleur": "#e8791c",
+    "acceleration": 438,
+    "frottement": 0.47,
+    "adherence": 1.5,
+    "maniabilite": 2.6,
+    "specialite": "desert",
+    "horsPiste": 2.9,
+    "verglas": 0.17
+  },
+  {
+    "id": "coccinelle",
+    "nom": "Coccinelle (légère, très agile)",
+    "couleur": "#f2c230",
+    "acceleration": 462,
+    "frottement": 0.54,
+    "adherence": 1.5,
+    "maniabilite": 3.3,
+    "specialite": "lacets",
+    "horsPiste": 2.85,
+    "verglas": 0.2
+  },
+  {
+    "id": "eclair",
+    "nom": "Éclair (prototype de route)",
+    "couleur": "#8a3ffc",
+    "acceleration": 585,
+    "frottement": 0.42,
+    "adherence": 1.3,
+    "maniabilite": 2.8,
+    "specialite": "vitesse",
+    "horsPiste": 4.9,
+    "verglas": 0.13
+  }
+]
