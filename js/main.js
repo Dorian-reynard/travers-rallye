@@ -45,6 +45,7 @@ function boucle(instant) {
   if (auGarage()) dessinerGarage(dt);
   if (jeu.enPause) {
     couperSons();
+    jeu.rediffusion?.avancer(dt);
   } else {
     jeu.course.avancer(dt);
     depuisArrivee = jeu.course.arrivee ? depuisArrivee + dt : 0;

@@ -11,8 +11,10 @@ import { envoyerFantome } from './rival.js';
 import { rendu, ajusterTaille } from './rendu.js';
 import { commandes } from './commandes.js';
 import { creerMiniCarte } from './interface/minicarte.js';
+import { mesurerEcart, formaterEcart } from './ecart.js';
 
 const GLISSE_VISIBLE = 60; // vitesse latérale à partir de laquelle les pneus marquent
+const ENTRE_ECARTS = .5;   // secondes entre deux mesures de l'écart avec le fantôme : plus souvent, il serait illisible
 const AIDE = matchMedia('(pointer: coarse)').matches
   ? 'Tourne près des bords : dérapage\nJauge pleine : Turbo !'
   : 'ZQSD ou WASD : conduire. Espace : turbo. R : recommencer\nTourne près des bords pour déraper et remplir la jauge';
@@ -22,6 +24,7 @@ const affichage = {
   chrono: document.getElementById('chrono'),
   record: document.getElementById('record'),
   rival: document.getElementById('rival'),
+  ecart: document.getElementById('ecart'),
   message: document.getElementById('message'),
   turbo: document.getElementById('turbo'),
 };
@@ -35,7 +38,8 @@ export function creerCourse(monde, voiture, modeles, runes, rival) {
   scene.add(monde.groupe, modeles.joueur, modeles.fantome);
   const animation = creerAnimation(modeles.joueur);
   const ancienRecord = lireRecord(circuit);
-  const fantome = creerFantome(modeles.fantome, (rival ?? ancienRecord)?.parcours);
+  const adversaire = rival ?? ancienRecord;
+  const fantome = creerFantome(modeles.fantome, adversaire?.parcours);
   const tracesPneus = creerTracesPneus(scene);
   const particules = creerParticules(scene);
   const flou = creerFlou(rendu);
@@ -52,6 +56,14 @@ export function creerCourse(monde, voiture, modeles, runes, rival) {
   aideVue = true;
   affichage.rival.textContent = rival ? `${rival.pseudo} ${formaterTemps(rival.temps, 3)}` : '';
   let etaitPleine = true, poussait = false;
+  let prochaineMesure = ENTRE_ECARTS;
+  montrerEcart(null);
+
+  // Vert en avance sur le fantôme, rouge en retard ; rien si on ne peut pas comparer
+  function montrerEcart(ecart) {
+    affichage.ecart.textContent = ecart === null ? '' : formaterEcart(ecart);
+    affichage.ecart.className = ecart > 0 ? 'retard' : 'avance';
+  }
 
   function simuler(dt) {
     const resultat = avancerVoiture(etat, voiture, commandes, monde, arrivee, dt);
@@ -68,6 +80,10 @@ export function creerCourse(monde, voiture, modeles, runes, rival) {
       temps += dt;
       if (resultat.route.i >= trace.nb - 5 && resultat.route.distance < 120) terminer();
       else enregistreur.noter(etat, temps);
+      if (!arrivee && adversaire?.parcours && temps >= prochaineMesure) {
+        prochaineMesure += ENTRE_ECARTS;
+        montrerEcart(mesurerEcart(adversaire.parcours, etat, temps));
+      }
     }
     const glisse = Math.abs(resultat.laterale);
     sonsDeConduite({ vitesse: resultat.vitesse, glisse, horsPiste: resultat.horsPiste, enLair: etat.enLair });
@@ -77,6 +93,7 @@ export function creerCourse(monde, voiture, modeles, runes, rival) {
 
   function terminer() {
     arrivee = true;
+    if (adversaire) montrerEcart(temps - adversaire.temps);
     const nouveauRecord = !record || temps < record;
     if (nouveauRecord) {
       record = temps;

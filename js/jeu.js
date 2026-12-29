@@ -5,6 +5,7 @@ import { lireRunes, trouverRunes } from './donnees/runes.js';
 import { chargerMonde } from './circuit/monde.js';
 import { creerVoiture } from './voiture/modele.js';
 import { creerCourse } from './course.js';
+import { creerRediffusion } from './rediffusion.js';
 import { equiper, reglerPour } from './physique.js';
 import { lireRecord } from './records.js';
 import { trouverRival } from './rival.js';
@@ -16,6 +17,7 @@ export const jeu = {
   runes: lireRunes(), // une par emplacement au plus
   course: null,
   depart: null, // { circuit, voiture, runes } de la course en cours : les choix du menu peuvent changer après
+  rediffusion: null, // la course d'un autre, regardée depuis le classement
   enPause: true,
 };
 
@@ -47,4 +49,37 @@ export async function preparerCourse(circuit = jeu.circuit) {
   jeu.depart = { circuit, voiture, runes };
   jeu.course.avancer(0); // dessine une première image
   return true;
+}
+
+// ---------- Revoir une course ----------
+
+let projection = 0;
+
+// film : { voiture, runes, temps, parcours }. Renvoie false si on est passé à autre chose pendant le chargement.
+export async function preparerRediffusion(circuit, film, chrono) {
+  const numero = ++projection;
+  const emprunte = monde?.circuit === circuit; // le circuit de la course en pause resservira tel quel
+  const [lieu, voiture] = await Promise.all([
+    emprunte ? monde : chargerMonde(circuit),
+    creerVoiture(VOITURES.find(v => v.id === film.voiture) || jeu.voiture, trouverRunes(film.runes))]);
+  if (numero !== projection) {
+    if (!emprunte) lieu.liberer();
+    return false;
+  }
+  const sceneDeCourse = lieu.groupe.parent, rediffusion = creerRediffusion(lieu, voiture, film, chrono);
+  jeu.rediffusion = {
+    avancer: rediffusion.avancer,
+    arreter() {
+      rediffusion.liberer();
+      if (emprunte) sceneDeCourse?.add(lieu.groupe);
+      else lieu.liberer();
+    },
+  };
+  return true;
+}
+
+export function arreterRediffusion() {
+  projection++;
+  jeu.rediffusion?.arreter();
+  jeu.rediffusion = null;
 }

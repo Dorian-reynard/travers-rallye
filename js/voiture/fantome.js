@@ -1,6 +1,12 @@
 // Le fantôme : une voiture transparente qui rejoue le meilleur temps.
 
-const IMAGES_PAR_SECONDE = 10;
+export const IMAGES_PAR_SECONDE = 10;
+
+// Où en était la voiture à cet instant : [x, z, y, angle], entre les deux images les plus proches. null après la fin.
+export function imageA(parcours, temps) {
+  const position = temps * IMAGES_PAR_SECONDE, i = Math.floor(position), avant = parcours[i], apres = parcours[i + 1] ?? avant;
+  return avant ? avant.map((valeur, n) => valeur + (apres[n] - valeur) * (position - i)) : null;
+}
 
 export function creerFantome(modele, parcours) {
   modele.visible = false;
@@ -13,7 +19,7 @@ export function creerFantome(modele, parcours) {
 
   return {
     afficher(enCourse, temps) {
-      const image = enCourse && parcours && parcours[Math.floor(temps * IMAGES_PAR_SECONDE)];
+      const image = enCourse && parcours && imageA(parcours, temps);
       modele.visible = !!image;
       if (!image) return;
       const [x, z, y, angle] = image;

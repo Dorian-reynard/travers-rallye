@@ -18,6 +18,7 @@ peuvent jouer aussi, à l'adresse IP de l'ordinateur suivie de `:8010`.
 |---|---|
 | Régler une voiture | `donnees/voitures.json` |
 | Régler une rune, changer son apparence | `donnees/runes.json`, `js/voiture/runes3d.js` |
+| Régler les médailles | `donnees/circuits.json`, `js/medailles.js` |
 | Modifier un circuit | `donnees/circuits.json`, puis relancer `blender/circuits.py` |
 | Changer la conduite | `js/physique.js` |
 | Changer l'animation des voitures | `js/voiture/animation.js` |
@@ -27,6 +28,7 @@ peuvent jouer aussi, à l'adresse IP de l'ordinateur suivie de `:8010`.
 | Changer les sons, les touches | `js/sons.js`, `js/commandes.js` |
 | Changer la mini-carte | `js/interface/minicarte.js`, `css/style.css` |
 | Changer la fiche, les images des boutons du garage | `js/interface/fiche.js`, `js/interface/miniatures.js` |
+| Changer l'écart en direct, la rediffusion | `js/ecart.js`, `js/rediffusion.js` |
 | Changer les menus | `js/interface/menus.js`, `css/style.css` |
 | Changer le classement | `serveur.py`, `js/interface/classement.js` |
 
@@ -106,6 +108,17 @@ Le fantôme est le joueur juste devant toi au classement (`js/rival.js`), ou ton
 envoyé après chaque temps publié. Un temps sans parcours est sauté : on court contre le suivant.
 
 Le classement général additionne les points de chaque circuit (`POINTS` dans `serveur.py`).
+
+## Médailles et rediffusion
+
+Chaque circuit a trois temps à battre (`medailles` dans `donnees/circuits.json`). Ils viennent d'un pilote automatique
+qui reste sur la route : son meilleur temps + 20 % pour l'argent, + 60 % pour le bronze. L'or est entre ce temps et celui des
+meilleurs joueurs : il faut un raccourci. Relancer `serveur.py` après les avoir changés.
+
+Avec l'or, on peut revoir depuis le classement la course la plus rapide dont le parcours est enregistré.
+
+L'écart affiché en course compare le moment où le fantôme est passé au même endroit. Il disparaît si vous prenez deux
+chemins différents, et revient quand ils se rejoignent.
 
 ## Comptes
 

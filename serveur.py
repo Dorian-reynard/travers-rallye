@@ -252,7 +252,9 @@ def classement(base, circuit, joueur, limite=10):
     moi = joueur and base.execute(colonnes + ' WHERE circuit = ? AND joueur_id = ?', (circuit, joueur['id'])).fetchone()
     devant = moi and base.execute(colonnes + ' WHERE circuit = ? AND temps < ? ORDER BY temps DESC, date LIMIT 1',
                                   (circuit, moi['temps'])).fetchone()
-    return {'scores': scores, 'moi': moi and ligne_score(moi), 'devant': devant and ligne_score(devant)}
+    a_revoir = meilleur_parcours(base, circuit)
+    return {'scores': scores, 'moi': moi and ligne_score(moi), 'devant': devant and ligne_score(devant),
+            'aRevoir': a_revoir and {'pseudo': a_revoir['pseudo'], 'temps': a_revoir['temps']}}
 
 
 def general(base, joueur, limite=10):
@@ -360,6 +362,28 @@ def rival(base, circuit, joueur):
     return {'rival': ligne and {**ligne_score(ligne), 'parcours': json.loads(ligne['parcours'])}}
 
 
+def meilleur_parcours(base, circuit):
+    """La course la plus rapide dont on a le parcours"""
+    return base.execute(
+        """SELECT pseudo, voiture, runes, temps, parcours
+           FROM scores JOIN joueurs ON joueurs.id = scores.joueur_id
+                       JOIN fantomes ON fantomes.joueur_id = scores.joueur_id AND fantomes.circuit = scores.circuit
+           WHERE scores.circuit = ? ORDER BY temps, date LIMIT 1""", (circuit,)).fetchone()
+
+
+def revoir(base, circuit, joueur):
+    """Le parcours du meilleur, réservé à ceux qui ont l'or : il montre ses raccourcis"""
+    if not joueur:
+        raise Refus('Connecte-toi pour revoir cette course', 401)
+    score = base.execute('SELECT temps FROM scores WHERE joueur_id = ? AND circuit = ?', (joueur['id'], circuit)).fetchone()
+    if not score or score['temps'] > CIRCUITS[circuit]['medailles']['or']:
+        raise Refus('Il faut la médaille d\'or pour revoir cette course')
+    ligne = meilleur_parcours(base, circuit)
+    if not ligne:
+        raise Refus('Aucune course à revoir ici')
+    return {**ligne_score(ligne), 'parcours': json.loads(ligne['parcours'])}
+
+
 class Serveur(SimpleHTTPRequestHandler):
     def __init__(self, *args, **kwargs):
         super().__init__(*args, directory=str(RACINE), **kwargs)
@@ -401,11 +425,11 @@ class Serveur(SimpleHTTPRequestHandler):
             return self.api(profil)
         if adresse.path == '/api/general':
             return self.api(general)
-        if adresse.path in ('/api/classement', '/api/fantome'):
+        lire = {'/api/classement': classement, '/api/fantome': rival, '/api/meilleur': revoir}.get(adresse.path)
+        if lire:
             circuit = parse_qs(adresse.query).get('circuit', [''])[0]
             if circuit not in CIRCUITS:
                 return self.repondre(400, {'erreur': 'Circuit inconnu'})
-            lire = classement if adresse.path == '/api/classement' else rival
             return self.api(lambda base, joueur: lire(base, circuit, joueur))
         super().do_GET()
 

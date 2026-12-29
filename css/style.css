@@ -36,6 +36,14 @@ canvas { display: block; width: 100%; height: 100%; }
   #minicarte { width: 110px; height: 110px; }
   #bandeau { left: 134px; font-size: 18px; }
 }
+/* Écart en direct avec le fantôme */
+#ecart {
+  position: absolute; top: 12px; width: 100%; text-align: center; pointer-events: none;
+  font: italic 900 40px system-ui; font-variant-numeric: tabular-nums; text-shadow: 2px 2px #000;
+}
+#ecart.avance { color: #7be38b; }
+#ecart.retard { color: #ff8f7a; }
+@media (max-width: 760px) { #ecart { top: 122px; font-size: 32px; } }
 #message {
   position: absolute; top: 190px; width: 100%; text-align: center;
   font: italic 900 30px system-ui; color: var(--jaune);
@@ -65,7 +73,7 @@ canvas { display: block; width: 100%; height: 100%; }
 @media (hover: hover) and (pointer: fine) { .tactile { display: none; } }
 
 /* Un menu est ouvert : on cache ce qui ne sert qu'en course */
-#jeu:has(#ecran:not([hidden])) :is(.tactile, #bandeau, #minicarte, #message, #turbo, #bouton-menu) { display: none; }
+#jeu:has(#ecran:not([hidden])) :is(.tactile, #bandeau, #minicarte, #ecart, #message, #turbo, #bouton-menu) { display: none; }
 
 /* ---------- Menus ---------- */
 #ecran {
@@ -87,7 +95,7 @@ canvas { display: block; width: 100%; height: 100%; }
 }
 .carte:hover, .carte:focus-visible, .carte[aria-pressed=true] { border-color: var(--jaune); }
 .carte b { display: block; font-size: 17px; margin: 4px 0; }
-.carte svg { width: 100%; height: 70px; }
+.carte svg { width: 100%; height: 58px; }
 .action { font-size: 18px; margin: 4px; padding: 12px 26px; }
 .action.principale { background: var(--jaune); border-color: var(--jaune); color: var(--encre); }
 
@@ -96,6 +104,22 @@ canvas { display: block; width: 100%; height: 100%; }
   gap: 12px; margin-bottom: 16px;
 }
 @media (max-width: 500px) { .grille { grid-template-columns: 1fr 1fr; gap: 8px; } .carte { padding: 8px 4px; font-size: 12px; } .carte b { font-size: 15px; } .carte svg { height: 54px; } }
+
+/* ---------- Médailles ---------- */
+.insigne { flex: none; width: 34px; height: 34px; }
+.insigne path { fill: #7fa8ff; }
+.insigne circle { fill: var(--metal); stroke: #0004; }
+.insigne.vide path { fill: #fff3; }
+.insigne.vide circle { fill: none; stroke: #fff8; stroke-width: 1.5; stroke-dasharray: 3 2; }
+.carte { position: relative; }
+.carte .insigne { position: absolute; top: 8px; right: 8px; width: 30px; height: 30px; }
+.carte small { opacity: .8; }
+.palier { display: flex; align-items: center; gap: 12px; margin: 0 0 12px; font: 700 16px system-ui; }
+.palier small { display: block; margin-top: 2px; font: 500 13px system-ui; opacity: .85; }
+.palier.nouvelle { color: var(--jaune); }
+.palier.nouvelle .insigne { animation: gagner .5s .25s cubic-bezier(.2, 1.6, .4, 1) both; }
+@keyframes gagner { from { opacity: 0; transform: scale(3); } }
+@media (prefers-reduced-motion: reduce) { .palier.nouvelle .insigne { animation: none; } }
 
 /* ---------- Haut des écrans : retour à gauche, puis le titre ou les étapes ---------- */
 .entete { flex: none; display: grid; grid-template-columns: minmax(max-content, 1fr) auto minmax(0, 1fr); align-items: center; gap: 12px; margin-bottom: 14px; }
@@ -351,6 +375,20 @@ kbd { padding: 3px 9px; font: 700 13px system-ui; background: #8883; border-radi
 .cible span { display: block; margin-top: 3px; font-size: 15px; }
 .cible .action { flex: none; margin: 0; }
 sup { font-size: .65em; line-height: 0; }
+
+.revoir { display: flex; align-items: center; gap: 8px; margin: 10px 0 0; padding: 8px 14px; font: 600 14px system-ui; color: #fff; }
+button.revoir { background: #fff1; border: 2px solid var(--jaune); border-radius: 12px; cursor: pointer; }
+button.revoir:is(:hover, :focus-visible) { background: #fff3; outline: none; }
+.revoir .insigne { width: 22px; height: 22px; }
+
+/* Rediffusion : la course se voit derrière */
+#ecran.rediffusion { background: none; }
+.rediffusion .contenu { margin-bottom: 0; }
+.rediffusion .entete h2 { text-shadow: 2px 2px #000; }
+.film { display: flex; align-items: center; justify-content: space-between; gap: 20px; width: min(420px, 100%); margin: 0 auto 8px; padding: 10px 18px; box-sizing: border-box; text-align: left; background: #14101fdd; border-radius: 14px; }
+.film b { font: 800 18px system-ui; }
+.film small { display: block; font-size: 13px; opacity: .85; }
+.film strong { flex: none; font: italic 900 28px system-ui; font-variant-numeric: tabular-nums; color: var(--jaune); }
 
 .podium { display: grid; grid-template-columns: repeat(3, 1fr); align-items: end; gap: 8px; margin: 18px 0 0; padding: 0; list-style: none; }
 .marche {

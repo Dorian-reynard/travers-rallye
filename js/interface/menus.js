@@ -2,13 +2,14 @@
 import { VOITURES } from '../donnees/voitures.js';
 import { CIRCUITS, TYPES } from '../donnees/circuits.js';
 import { RUNES, EMPLACEMENTS, changerRune, retenirRunes } from '../donnees/runes.js';
-import { jeu, preparerCourse } from '../jeu.js';
+import { jeu, preparerCourse, preparerRediffusion, arreterRediffusion } from '../jeu.js';
 import { lireRecord, formaterTemps } from '../records.js';
 import { compte, sortir } from '../compte.js';
-import { ecran, afficher, bouton, echapper, nomCourt } from './ecran.js';
+import { ecran, afficher, brancher, bouton, echapper, nomCourt } from './ecran.js';
 import { ouvrirSession, ecranConnexion } from './connexion.js';
 import { afficherClassement, ecart, place } from './classement.js';
-import { lireClassement, lireGeneral } from '../serveur.js';
+import { medaille, prochaine, insigne } from '../medailles.js';
+import { lireClassement, lireGeneral, lireMeilleurParcours } from '../serveur.js';
 import { exposerVoiture, ecouterRotation } from './garage.js';
 import { fiche } from './fiche.js';
 import { miniature } from './miniatures.js';
@@ -22,6 +23,7 @@ ecouterRotation(ecran, auGarage);
 let chemin = [];
 
 export function aller(destination) {
+  arreterRediffusion();
   const deja = chemin.indexOf(destination);
   if (deja >= 0) chemin.length = deja; // on y est déjà passé : on revient en arrière au lieu de tourner en rond
   chemin.push(destination);
@@ -36,7 +38,7 @@ function retour() {
 // Le haut de tous les écrans, sauf le menu principal et la course : où mène le retour, et où on est
 function entete(milieu) {
   const noms = new Map([[ecranAccueil, 'Menu principal'], [ecranCircuits, 'Circuits'], [ecranGarage, 'Garage'], [ecranRunes, 'Runes'],
-    [ecranClassement, 'Classement'], [ecranPause, 'Pause'], [ecranResultats, 'Résultats']]);
+    [ecranClassement, 'Classement'], [ecranRediffusion, 'Rediffusion'], [ecranPause, 'Pause'], [ecranResultats, 'Résultats']]);
   return `<header class="entete"><button class="retour" data-action="retour">‹ ${noms.get(chemin.at(-2))}</button>${milieu}</header>`;
 }
 
@@ -106,8 +108,27 @@ function voirClassement(circuit) {
 }
 
 const ecranClassement = () => afficherClassement(circuitClasse, {
-  entete: entete('<h2>Classement</h2>'), retour, voir: voirClassement, courir: choisirCircuit,
+  entete: entete('<h2>Classement</h2>'), retour, voir: voirClassement, courir: choisirCircuit, revoir: () => aller(ecranRediffusion),
 });
+
+// La course du meilleur, en boucle, derrière un écran transparent
+async function ecranRediffusion() {
+  const circuit = circuitClasse, actions = { retour, courir: () => choisirCircuit(circuit) };
+  afficher('<p>Chargement…</p>', actions, 'rediffusion', entete(`<h2>${circuit.nom}</h2>`));
+  const contenu = ecran.querySelector('.contenu'), chrono = document.createElement('strong');
+  try {
+    const film = await lireMeilleurParcours(circuit);
+    if (!contenu.isConnected || !await preparerRediffusion(circuit, film, chrono)) return;
+    const equipement = [nomCourt(film.voiture), ...RUNES.filter(r => film.runes.includes(r.id)).map(r => r.nom)].join(' · ');
+    contenu.innerHTML = `<div class="film"><span><b>${echapper(film.pseudo)}</b><small>${equipement}</small></span></div>${bouton('courir', 'À mon tour', true)}`;
+    contenu.firstElementChild.append(chrono);
+    brancher(contenu, actions);
+  } catch (erreur) {
+    if (!contenu.isConnected) return;
+    console.error(erreur);
+    contenu.innerHTML = `<p>${echapper(erreur.message)}</p>`;
+  }
+}
 
 // ---------- Avant de partir : circuit, voiture, runes ----------
 
@@ -165,11 +186,12 @@ function ecranCircuits() {
   const cartes = CIRCUITS.map((c, i) => {
     const particularites = [c.bosses && 'bosses', c.tunnels && 'tunnels', c.ponts && 'ponts', c.verglas && 'verglas']
       .filter(p => p && p !== c.type).join(', ') || 'route ouverte';
-    const record = lireRecord(c), favorite = VOITURES.find(v => v.specialite === c.type)?.id;
+    const record = lireRecord(c), but = prochaine(c, record?.temps), favorite = VOITURES.find(v => v.specialite === c.type)?.id;
     return `<button class="carte" data-action="choisir" data-numero="${i}" aria-pressed="${c === jeu.circuit}">${miniCarte(c.points)}
-      <b>${c.nom}</b>${TYPES[c.type]} · ${particularites}
+      ${insigne(medaille(c, record?.temps))}<b>${c.nom}</b>${TYPES[c.type]} · ${particularites}
       <br><span class="favorite">★ ${nomCourt(favorite)}</span>
-      <br>Record : ${record ? `${formaterTemps(record.temps)} (${nomCourt(record.voiture)})` : '--'}</button>`;
+      <br>Record : ${record ? `${formaterTemps(record.temps)} (${nomCourt(record.voiture)})` : '--'}
+      <br><small>${but ? `${but.nom} : ${c.medailles[but.id]} s` : 'Médaille d\'or gagnée'}</small></button>`;
   }).join('');
 
   afficher(`<h2>Choisis ton circuit</h2><div class="grille">${cartes}</div><p class="astuce">★ : la voiture avantagée sur ce circuit</p>`,
@@ -180,10 +202,12 @@ function ecranCircuits() {
 
 export function ecranPause() {
   const { temps, ancienTemps, rival } = jeu.course, { voiture, runes } = jeu.depart;
+  const but = prochaine(jeu.depart.circuit, ancienTemps);
   const change = voiture !== jeu.voiture || `${runes.map(r => r.id).sort()}` !== `${jeu.runes.map(r => r.id).sort()}`;
   const ligne = (nom, valeur) => `<div><dt>${nom}</dt><dd>${valeur}</dd></div>`;
   ecranCourse(`<h2>Pause</h2>
     <dl class="temps">${ligne('Chrono', formaterTemps(temps))}${ligne('Ton record', formaterTemps(ancienTemps))}
+      ${but ? ligne(`${but.titre}`, `${jeu.depart.circuit.medailles[but.id]} s`) : ''}
       ${rival ? ligne(echapper(rival.pseudo), formaterTemps(rival.temps)) : ''}</dl>
     ${change ? '<p class="change">Ta nouvelle voiture ou tes nouvelles runes serviront en recommençant.</p>' : ''}`,
   `${boutonTouche('reprendre', 'Reprendre', 'Échap', true)}${boutonTouche('recommencer', 'Recommencer', 'R')}`);
@@ -215,6 +239,7 @@ export async function ecranResultats() {
     : record ? `Nouveau record ! ${ecart(ancienTemps - temps)} de mieux` : `À ${ecart(temps - ancienTemps)} de ton record (${formaterTemps(ancienTemps)})`;
   ecranCourse(`<h1>${formaterTemps(temps)}</h1>
     <p class="bilan${record ? ' record' : ''}">${bilan}</p>
+    ${palier(circuit, temps, ancienTemps)}
     <div class="verdict" role="status"></div>`, boutonTouche('recommencer', 'Rejouer', 'R', true));
 
   const verdict = ecran.querySelector('.verdict');
@@ -235,6 +260,15 @@ export async function ecranResultats() {
     verdict.innerHTML = `<span>${echapper(erreur.message)}<small>${erreur.refus ? '' : 'Ton temps est gardé : il sera publié à ta prochaine connexion.'}</small></span>`;
     if (erreur.deconnecte) compte.connecte = false;
   }
+}
+
+// La médaille gagnée ou déjà obtenue, et la suivante
+function palier(circuit, temps, ancienTemps) {
+  const mieux = Math.min(temps, ancienTemps ?? Infinity), obtenue = medaille(circuit, mieux), but = prochaine(circuit, mieux);
+  const nouvelle = obtenue !== medaille(circuit, ancienTemps);
+  const suite = !but ? 'Tu peux revoir la course du meilleur dans le classement'
+    : `${but.nom} : ${circuit.medailles[but.id]} s${but.id === 'or' ? '. Impossible en suivant toute la route…' : ''}`;
+  return `<div class="palier${nouvelle ? ' nouvelle' : ''}">${insigne(obtenue)}<span>${obtenue ? obtenue.titre + (nouvelle ? ' !' : '') : 'Pas encore de médaille'}<small>${suite}</small></span></div>`;
 }
 
 // Le tracé vu du dessus, avec un point jaune au départ
