@@ -32,7 +32,8 @@ BASE = RACINE / 'classement.db'
 # Seuls ces éléments sont visibles depuis le navigateur : ni la base, ni le code du serveur
 PUBLICS = {'', 'index.html', 'css', 'js', 'vendor', 'donnees', 'modeles'}
 PSEUDO = re.compile(r"[\w][\w .'-]{0,14}[\w]")
-TAILLE_MAX = 2000
+TAILLE_MAX, TAILLE_FANTOME = 2000, 60_000  # octets acceptés dans une demande
+DUREE_FANTOME = 120                     # secondes : au-delà, le parcours n'est pas gardé
 DUREE_SESSION = 90 * 24 * 3600          # secondes pendant lesquelles on reste connecté
 ESSAIS_MAX, ATTENTE = 8, 300            # au plus 8 essais de connexion en 5 minutes
 POINTS = (25, 18, 15, 12, 10, 8, 6, 4, 2)  # classement général ; ensuite 1 point pour chaque circuit terminé
@@ -63,6 +64,13 @@ CREATE TABLE IF NOT EXISTS scores (
     temps      REAL NOT NULL CHECK (temps > 0),
     date       TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
     UNIQUE (joueur_id, circuit)
+);
+-- Le parcours de chaque temps publié, pour que les autres courent contre lui : [[x, z, y, angle], ...], 10 par seconde
+CREATE TABLE IF NOT EXISTS fantomes (
+    joueur_id  INTEGER NOT NULL REFERENCES joueurs(id) ON DELETE CASCADE,
+    circuit    TEXT NOT NULL,
+    parcours   TEXT NOT NULL,
+    PRIMARY KEY (joueur_id, circuit)
 );
 CREATE INDEX IF NOT EXISTS scores_par_circuit ON scores (circuit, temps);
 """
@@ -219,7 +227,10 @@ def profil(base, joueur):
     """Le joueur connecté et ses meilleurs temps, ou un pseudo vide"""
     if not joueur:
         return {'pseudo': None, 'scores': {}}
-    scores = base.execute('SELECT circuit, voiture, runes, temps FROM scores WHERE joueur_id = ?', (joueur['id'],))
+    scores = base.execute(
+        """SELECT circuit, voiture, runes, temps,
+                  EXISTS (SELECT 1 FROM fantomes f WHERE f.joueur_id = s.joueur_id AND f.circuit = s.circuit) AS fantome
+           FROM scores s WHERE joueur_id = ?""", (joueur['id'],))
     return {'pseudo': joueur['pseudo'], 'scores': {s['circuit']: ligne_score(s) for s in scores}}
 
 
@@ -306,7 +317,47 @@ def enregistrer(base, demande, joueur):
                DO UPDATE SET temps = excluded.temps, voiture = excluded.voiture,
                              runes = excluded.runes, date = CURRENT_TIMESTAMP
                WHERE excluded.temps < scores.temps""", (joueur['id'], circuit, voiture, ','.join(runes), temps)).rowcount > 0
+        if ameliore:  # l'ancien parcours ne correspond plus ; le navigateur envoie le nouveau juste après
+            base.execute('DELETE FROM fantomes WHERE joueur_id = ? AND circuit = ?', (joueur['id'], circuit))
     return {'ameliore': ameliore, 'rangAvant': avant and avant['rang'], **classement(base, circuit, joueur)}
+
+
+# ---------- Fantômes ----------
+
+def enregistrer_fantome(base, demande, joueur):
+    """Garde le parcours du temps publié par le joueur"""
+    if not joueur:
+        raise Refus('Connecte-toi pour publier ton parcours', 401)
+    circuit, parcours = demande.get('circuit'), demande.get('parcours')
+    if not isinstance(circuit, str) or not isinstance(parcours, list):
+        raise Refus('Demande illisible')
+    score = base.execute('SELECT temps FROM scores WHERE joueur_id = ? AND circuit = ?', (joueur['id'], circuit)).fetchone()
+    temps = demande.get('temps')
+    if not score or not isinstance(temps, (int, float)) or not abs(score['temps'] - temps) <= .001:
+        raise Refus('Ce parcours ne correspond pas à ton temps publié')
+    if temps > DUREE_FANTOME or abs(len(parcours) - temps * 10) > 3 or not all(map(image_valide, parcours)):
+        raise Refus('Parcours invalide')
+    with base:
+        base.execute('INSERT OR REPLACE INTO fantomes VALUES (?, ?, ?)',
+                     (joueur['id'], circuit, json.dumps(parcours, separators=(',', ':'))))
+    return {'enregistre': True}
+
+
+def image_valide(image):
+    return isinstance(image, list) and len(image) == 4 and all(type(n) in (int, float) and abs(n) < 20000 for n in image)
+
+
+def rival(base, circuit, joueur):
+    """Le pilote à battre : le plus proche devant le joueur, ou le dernier s'il n'a pas encore de temps ici.
+    Un temps sans parcours (publié avant les fantômes) est sauté."""
+    ligne = joueur and base.execute(
+        """SELECT pseudo, voiture, runes, temps, parcours
+           FROM scores JOIN joueurs ON joueurs.id = scores.joueur_id
+                       JOIN fantomes ON fantomes.joueur_id = scores.joueur_id AND fantomes.circuit = scores.circuit
+           WHERE scores.circuit = :circuit AND scores.joueur_id != :moi
+             AND temps < IFNULL((SELECT temps FROM scores WHERE circuit = :circuit AND joueur_id = :moi), 1e9)
+           ORDER BY temps DESC, date LIMIT 1""", {'circuit': circuit, 'moi': joueur['id']}).fetchone()
+    return {'rival': ligne and {**ligne_score(ligne), 'parcours': json.loads(ligne['parcours'])}}
 
 
 class Serveur(SimpleHTTPRequestHandler):
@@ -350,11 +401,12 @@ class Serveur(SimpleHTTPRequestHandler):
             return self.api(profil)
         if adresse.path == '/api/general':
             return self.api(general)
-        if adresse.path == '/api/classement':
+        if adresse.path in ('/api/classement', '/api/fantome'):
             circuit = parse_qs(adresse.query).get('circuit', [''])[0]
             if circuit not in CIRCUITS:
                 return self.repondre(400, {'erreur': 'Circuit inconnu'})
-            return self.api(lambda base, joueur: classement(base, circuit, joueur))
+            lire = classement if adresse.path == '/api/classement' else rival
+            return self.api(lambda base, joueur: lire(base, circuit, joueur))
         super().do_GET()
 
     def do_POST(self):
@@ -364,7 +416,8 @@ class Serveur(SimpleHTTPRequestHandler):
             return self.repondre(415, {'erreur': 'JSON attendu'})
         try:
             taille = int(self.headers.get('Content-Length', 0))
-            if not 0 < taille <= TAILLE_MAX:
+            chemin = urlsplit(self.path).path
+            if not 0 < taille <= (TAILLE_FANTOME if chemin == '/api/fantome' else TAILLE_MAX):
                 raise ValueError
             demande = json.loads(self.rfile.read(taille))
             if not isinstance(demande, dict):
@@ -388,8 +441,9 @@ class Serveur(SimpleHTTPRequestHandler):
             '/api/inscription': entrer(inscrire),
             '/api/connexion': entrer(connecter),
             '/api/deconnexion': deconnecter,
+            '/api/fantome': lambda base, joueur: enregistrer_fantome(base, demande, joueur),
             '/api/scores': lambda base, joueur: enregistrer(base, demande, joueur),
-        }.get(urlsplit(self.path).path)
+        }.get(chemin)
         if not action:
             return self.repondre(404, {'erreur': 'Adresse inconnue'})
         self.api(action)

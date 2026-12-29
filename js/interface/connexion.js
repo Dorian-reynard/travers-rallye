@@ -1,13 +1,17 @@
 // L'écran d'arrivée sur le site : créer son compte ou se connecter.
-import { compte, retrouverCompte, entrer, jouerHorsLigne, dernierPseudo, dejaInscrit } from '../compte.js';
+import { compte, retrouverCompte, entrer, envoyerAttente, jouerHorsLigne, dernierPseudo, dejaInscrit } from '../compte.js';
 import { reprendreAnciensRecords } from '../records.js';
+import { envoyerFantomesManquants } from '../rival.js';
 import { ecran, afficher, bouton } from './ecran.js';
 
 // Appelle « suite » dès que le joueur est connu
 export async function ouvrirSession(suite) {
   afficher('<h1>TRAVERS</h1><p>Connexion…</p>', {});
   try {
-    if (await retrouverCompte()) return suite();
+    if (await retrouverCompte()) {
+      rattraper();
+      return suite();
+    }
     ecranConnexion(suite);
   } catch (erreur) {
     console.error(erreur);
@@ -18,6 +22,12 @@ export async function ouvrirSession(suite) {
       horsLigne: () => { jouerHorsLigne(); suite(); },
     });
   }
+}
+
+// Publie, sans faire attendre, ce qui n'a pas pu l'être avant
+async function rattraper() {
+  await envoyerAttente();
+  await envoyerFantomesManquants();
 }
 
 export function ecranConnexion(suite, nouveau = !dejaInscrit(), pseudo = dernierPseudo()) {
@@ -53,7 +63,10 @@ export function ecranConnexion(suite, nouveau = !dejaInscrit(), pseudo = dernier
       envoyer.disabled = false;
       return;
     }
-    if (compte.connecte) reprendreAnciensRecords();
+    if (compte.connecte) {
+      reprendreAnciensRecords();
+      rattraper();
+    }
     suite();
   };
 }

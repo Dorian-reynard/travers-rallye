@@ -33,7 +33,6 @@ function adopter({ pseudo, scores }) {
   Object.assign(compte, { pseudo: pseudo ?? '', connecte: !!pseudo, scores });
   if (!pseudo) return;
   ecrire('travers:compte', pseudo);
-  envoyerAttente();
 }
 
 // « travers:pseudo » date d'avant les comptes
@@ -74,7 +73,8 @@ function mettreEnAttente(score) {
   ecrire(cleAttente(), JSON.stringify(attente));
 }
 
-async function envoyerAttente() {
+// Publie les temps qui n'avaient pas pu partir
+export async function envoyerAttente() {
   const attente = [cleAttente(), 'travers:attente:'].flatMap(cle => {
     const temps = Object.values(lireAttente(cle));
     if (temps.length) ecrire(cle, '{}');

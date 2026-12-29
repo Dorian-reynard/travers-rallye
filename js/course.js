@@ -7,6 +7,7 @@ import { creerEtatDepart, avancerVoiture, TURBO } from './physique.js';
 import { sonsDeConduite, sonDeChoc, sonDeTurbo } from './sons.js';
 import { lireRecord, enregistrerRecord, formaterTemps } from './records.js';
 import { publierSiMieux } from './compte.js';
+import { envoyerFantome } from './rival.js';
 import { rendu, ajusterTaille } from './rendu.js';
 import { commandes } from './commandes.js';
 import { creerMiniCarte } from './interface/minicarte.js';
@@ -20,19 +21,21 @@ let aideVue = false; // l'aide ne s'affiche qu'à la première course
 const affichage = {
   chrono: document.getElementById('chrono'),
   record: document.getElementById('record'),
+  rival: document.getElementById('rival'),
   message: document.getElementById('message'),
   turbo: document.getElementById('turbo'),
 };
 
-// monde : circuit chargé (circuit/monde.js) ; modeles : deux exemplaires de la voiture
-export function creerCourse(monde, voiture, modeles, runes) {
+// monde : circuit chargé (circuit/monde.js) ; modeles : la voiture du joueur et celle du fantôme
+// rival : le joueur juste devant (rival.js), ou null pour courir contre son propre record
+export function creerCourse(monde, voiture, modeles, runes, rival) {
   const { circuit, trace, relief } = monde;
   const scene = creerScene();
   const soleil = creerSoleil(scene);
   scene.add(monde.groupe, modeles.joueur, modeles.fantome);
   const animation = creerAnimation(modeles.joueur);
   const ancienRecord = lireRecord(circuit);
-  const fantome = creerFantome(modeles.fantome, ancienRecord?.parcours);
+  const fantome = creerFantome(modeles.fantome, (rival ?? ancienRecord)?.parcours);
   const tracesPneus = creerTracesPneus(scene);
   const particules = creerParticules(scene);
   const flou = creerFlou(rendu);
@@ -47,6 +50,7 @@ export function creerCourse(monde, voiture, modeles, runes) {
   let publication = null; // promesse : la réponse du serveur au temps envoyé
   let message = AIDE, dureeMessage = aideVue ? 0 : 5;
   aideVue = true;
+  affichage.rival.textContent = rival ? `${rival.pseudo} ${formaterTemps(rival.temps, 3)}` : '';
   let etaitPleine = true, poussait = false;
 
   function simuler(dt) {
@@ -79,7 +83,8 @@ export function creerCourse(monde, voiture, modeles, runes) {
       enregistrerRecord(circuit, voiture, temps, enregistreur.images, runes);
     }
     publication = publierSiMieux(circuit, voiture, runes, temps);
-    publication.catch(() => {}); // l'écran des résultats montre l'erreur éventuelle
+    publication.then(reponse => reponse?.ameliore && envoyerFantome(circuit, temps, enregistreur.images))
+      .catch(() => {}); // l'écran des résultats montre l'erreur éventuelle
     message = `${nouveauRecord ? 'Nouveau record !' : 'Arrivée !'} ${formaterTemps(temps)}`;
     dureeMessage = Infinity;
   }

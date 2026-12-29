@@ -10,12 +10,15 @@ const cle = circuit => compte.pseudo ? `travers:record:${compte.pseudo.toLowerCa
 
 // Renvoie { temps, voiture, runes, parcours }, ou null. « voiture » et « runes » sont des id.
 export function lireRecord(circuit) {
-  const local = lireLocal(cle(circuit)), publie = compte.scores[circuit.id];
+  const local = lireLocal(circuit), publie = compte.scores[circuit.id];
   // Un meilleur temps fait sur un autre appareil compte aussi, mais sans fantôme (le serveur arrondit au millième)
   return publie && (!local || publie.temps < local.temps - .001) ? publie : local;
 }
 
-function lireLocal(cle) {
+// Le record de ce navigateur, avec son parcours
+export const lireLocal = circuit => lireCle(cle(circuit));
+
+function lireCle(cle) {
   try { return JSON.parse(localStorage.getItem(cle)); } catch { return null; }
 }
 
@@ -23,9 +26,9 @@ function lireLocal(cle) {
 export function reprendreAnciensRecords() {
   try {
     for (const circuit of CIRCUITS) {
-      const ancien = lireLocal(cleSansCompte(circuit)) || lireAncienRecord(circuit);
+      const ancien = lireCle(cleSansCompte(circuit)) || lireAncienRecord(circuit);
       if (!ancien) continue;
-      const actuel = lireLocal(cle(circuit));
+      const actuel = lireLocal(circuit);
       if (!actuel || ancien.temps < actuel.temps) localStorage.setItem(cle(circuit), JSON.stringify(ancien));
       localStorage.removeItem(cleSansCompte(circuit));
       for (const { id } of VOITURES) {

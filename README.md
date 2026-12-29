@@ -97,10 +97,13 @@ La voiture passe au-dessus d'un obstacle si elle est plus haute que lui : le som
 
 ## Classement
 
-`classement.db` est créé au premier lancement, avec trois tables : `joueurs`, `sessions` et `scores`.
+`classement.db` est créé au premier lancement, avec quatre tables : `joueurs`, `sessions`, `scores` et `fantomes`.
 Chaque joueur y garde un seul temps par circuit, le meilleur, toutes voitures confondues. Il est publié tout seul
 à l'arrivée (`publierSiMieux` dans `js/compte.js`). Si le serveur est injoignable, il attend la prochaine connexion.
 Pour repartir de zéro, arrêter le serveur et supprimer ce fichier : les comptes sont effacés aussi.
+
+Le fantôme est le joueur juste devant toi au classement (`js/rival.js`), ou ton record si tu es premier. Son parcours est
+envoyé après chaque temps publié. Un temps sans parcours est sauté : on court contre le suivant.
 
 Le classement général additionne les points de chaque circuit (`POINTS` dans `serveur.py`).
 
