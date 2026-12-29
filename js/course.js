@@ -1,7 +1,7 @@
 // Une course : assemble le circuit, la voiture et les effets, et gère le chrono.
 import { creerFantome, creerEnregistreur } from './voiture/fantome.js';
 import { creerAnimation } from './voiture/animation.js';
-import { creerScene, creerSoleil, creerCameraPoursuite } from './ambiance.js';
+import { creerScene, creerSoleil, creerCameraPoursuite, lireAmbiance } from './ambiance.js';
 import { creerParticules, creerTracesPneus, creerFlou, COULEURS_TURBO } from './effets.js';
 import { creerEtatDepart, avancerVoiture, TURBO } from './physique.js';
 import { sonsDeConduite, sonDeChoc, sonDeTurbo } from './sons.js';
@@ -33,15 +33,15 @@ const affichage = {
 // rival : le joueur juste devant (rival.js), ou null pour courir contre son propre record
 export function creerCourse(monde, voiture, modeles, runes, rival) {
   const { circuit, trace, relief } = monde;
-  const scene = creerScene();
-  const soleil = creerSoleil(scene);
+  const scene = creerScene(circuit);
+  const soleil = creerSoleil(scene, circuit);
   scene.add(monde.groupe, modeles.joueur, modeles.fantome);
   const animation = creerAnimation(modeles.joueur);
   const ancienRecord = lireRecord(circuit);
   const adversaire = rival ?? ancienRecord;
   const fantome = creerFantome(modeles.fantome, adversaire?.parcours);
   const tracesPneus = creerTracesPneus(scene);
-  const particules = creerParticules(scene);
+  const particules = creerParticules(scene, lireAmbiance(circuit));
   const flou = creerFlou(rendu);
   const miniCarte = creerMiniCarte(trace);
 

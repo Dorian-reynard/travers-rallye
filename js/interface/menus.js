@@ -184,7 +184,7 @@ function ecranRunes() {
 
 function ecranCircuits() {
   const cartes = CIRCUITS.map((c, i) => {
-    const particularites = [c.bosses && 'bosses', c.tunnels && 'tunnels', c.ponts && 'ponts', c.verglas && 'verglas']
+    const particularites = [c.biome, c.bosses && 'bosses', c.tunnels && 'tunnels', c.ponts && 'ponts', c.verglas && 'verglas']
       .filter(p => p && p !== c.type).join(', ') || 'route ouverte';
     const record = lireRecord(c), but = prochaine(c, record?.temps), favorite = VOITURES.find(v => v.specialite === c.type)?.id;
     return `<button class="carte" data-action="choisir" data-numero="${i}" aria-pressed="${c === jeu.circuit}">${miniCarte(c.points)}

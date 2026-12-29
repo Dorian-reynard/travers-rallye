@@ -12,8 +12,8 @@ const BRAQUAGE = .4;      // roues tournées selon la vitesse de rotation de la 
 
 // chrono : l'élément de la page où écrire le temps
 export function creerRediffusion(monde, voiture, { parcours, temps: tempsFinal }, chrono) {
-  const { relief } = monde;
-  const scene = creerScene(), soleil = creerSoleil(scene), flou = creerFlou(rendu);
+  const { relief, circuit } = monde;
+  const scene = creerScene(circuit), soleil = creerSoleil(scene, circuit), flou = creerFlou(rendu);
   scene.add(monde.groupe, voiture);
   const animation = creerAnimation(voiture);
   const fin = (parcours.length - 1) / IMAGES_PAR_SECONDE;

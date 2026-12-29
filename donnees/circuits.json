@@ -97,5 +97,52 @@
     "bosses": [0.3, 0.72],
     "couleurs": ["#86a83e", "#6f9a3c", "#a8705f"],
     "vegetation": "sapin"
+  },
+  {
+    "id": "atoll",
+    "type": "vitesse",
+    "biome": "tropiques",
+    "nom": "L'Atoll",
+    "denivele": 70,
+    "medailles": {"bronze": 42, "argent": 31, "or": 14},
+    "points": [[-424, 1971], [-519, 600], [466, -366], [1853, -429], [2813, 336], [2862, 1393], [2098, 2107], [1070, 2129], [397, 1557], [395, 814], [939, 352], [1608, 371], [1993, 750], [1947, 1178], [1624, 1389]],
+    "ponts": [[0.2, 0.27143], [0.52143, 0.6]],
+    "bosses": [0.4, 0.8],
+    "relief": {"hauteur": 520, "creux": 150, "mer": -45},
+    "couleurs": ["#5fae4e", "#7cc25a", "#b59a7a"],
+    "vegetation": "palmier",
+    "piste": "#dcc8a2",
+    "ambiance": {"ciel": ["#2a78c2", "#6fbfe6", "#c4ecf2", "#fff3cf"], "brouillard": "#c3e9ee", "ombre": "#bfe4ff", "sol": "#8a8f70", "soleil": "#fff0cf", "poussiere": "#fff3d6", "mottes": "#d8f3fb"}
+  },
+  {
+    "id": "foret-rousse",
+    "type": "lacets",
+    "biome": "automne",
+    "nom": "Forêt Rousse",
+    "denivele": 520,
+    "medailles": {"bronze": 48, "argent": 36, "or": 20},
+    "points": [[-600, 2300], [-650, 1300], [-300, 750], [100, 1250], [50, 2250], [400, 2750], [780, 2250], [700, 900], [1080, 350], [1480, 850], [1420, 1650], [1780, 2150], [2180, 1650], [2120, 300], [2500, -250], [2900, 250], [2850, 1300], [3150, 1900]],
+    "tunnels": [[0.42, 0.5]],
+    "bosses": [0.25, 0.72],
+    "couleurs": ["#a8853a", "#8f6f35", "#7d6a5c"],
+    "vegetation": "arbre-automne",
+    "piste": "#c08f66",
+    "ambiance": {"ciel": ["#6d7fa3", "#c9b08f", "#f4c987", "#ffe9bd"], "brouillard": "#e6bd8a", "ombre": "#d8c6cf", "sol": "#7a5a3a", "soleil": "#ffc27a", "poussiere": "#e8c49a", "mottes": "#a5542a"}
+  },
+  {
+    "id": "val-champignons",
+    "type": "bosses",
+    "biome": "champignons",
+    "nom": "Val aux Champignons",
+    "denivele": 380,
+    "medailles": {"bronze": 58, "argent": 44, "or": 15},
+    "points": [[-400, 2650], [450, 2850], [950, 2300], [450, 1700], [-350, 1250], [-100, 450], [700, 550], [1063, -161], [1750, -250], [2050, 450], [1550, 1050], [1650, 1800], [1900, 2550], [2600, 2650], [2800, 1950], [2450, 1250], [2900, 550], [3500, 950], [3400, 1700], [3500, 2500]],
+    "bosses": [0.07, 0.16, 0.24, 0.29, 0.41, 0.5, 0.55, 0.68, 0.76, 0.81, 0.92],
+    "ponts": [[0.32895, 0.37895]],
+    "couleurs": ["#3f8f86", "#35707e", "#6b4f8f"],
+    "vegetation": "champignon",
+    "sommets": "#c9a8f0",
+    "piste": "#9a8fc4",
+    "ambiance": {"ciel": ["#140f38", "#3d2578", "#8a45a8", "#3fc4b4"], "brouillard": "#5a3f8c", "ombre": "#a79cff", "sol": "#2f5a63", "soleil": "#c7b4ff", "poussiere": "#b9a6e8", "mottes": "#4fd0bd"}
   }
 ]

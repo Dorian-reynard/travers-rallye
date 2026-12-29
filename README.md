@@ -71,6 +71,18 @@ L'objet `Falaises` de chaque circuit habille ces sauts de roche, pour qu'on ne d
 qu'un décor : il n'a pas de `rayon`, donc la voiture passe au travers. Il se règle dans `falaises()` de
 `blender/circuits.py`, et `degagerLaVue()` de `js/circuit/monde.js` l'empêche de cacher la voiture.
 
+## Ajouter un circuit ou un biome
+
+1. Ajouter le circuit dans `donnees/circuits.json` (les réglages sont expliqués dans `js/donnees/circuits.js`).
+2. Lancer `blender/circuits.py` avec son nom. Une nouvelle `vegetation` se dessine dans ce fichier, à côté de `palmier()`.
+3. Relancer `serveur.py`.
+
+Un bon tracé a des portions de route écartées de 600 à 900 unités. Le meilleur raccourci saute alors de l'une à l'autre, en
+reprenant de la vitesse et du turbo à chaque fois. Si une seule ligne droite dans l'herbe suffit, il faut le redessiner.
+
+`biome` et `ambiance` (ciel, brouillard, lumières, poussière) sont facultatifs. `relief` aussi : avec `mer`, l'eau remplace
+tout ce qui est plus bas, et la voiture roule dessus.
+
 ## Équilibrer les voitures
 
 Les réglages sont dans `donnees/voitures.json` (expliqués dans `js/donnees/voitures.js`), et les jauges

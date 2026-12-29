@@ -5,10 +5,10 @@ const NB_TRACES = 1600;
 export const COULEURS_TURBO = ['#7fd8ff', '#ff8a1f']; // jauge qui se remplit, jauge pleine
 const auHasard = () => Math.random() - .5;
 
-export function creerParticules(scene) {
+export function creerParticules(scene, ambiance) {
   const cube = new THREE.BoxGeometry(1, 1, 1);
-  const poussiere = new THREE.MeshBasicMaterial({ color: '#f0c291', transparent: true, opacity: .45, depthWrite: false });
-  const terre = new THREE.MeshLambertMaterial({ color: '#6b4428' });
+  const poussiere = new THREE.MeshBasicMaterial({ color: ambiance.poussiere, transparent: true, opacity: .45, depthWrite: false });
+  const terre = new THREE.MeshLambertMaterial({ color: ambiance.mottes });
   // Étincelles du turbo, mêmes couleurs que la jauge
   const etincelles = COULEURS_TURBO.map(color => new THREE.MeshBasicMaterial({ color }));
   const particules = Array.from({ length: NB_PARTICULES }, () => {

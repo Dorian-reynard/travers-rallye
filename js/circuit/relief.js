@@ -28,15 +28,17 @@ function bruitFractal(x, z) {
 }
 
 export function creerRelief(circuit, trace, objetTerrain) {
+  // hauteur : celle des montagnes ; creux : ce qu'on leur retire ; mer : niveau de l'eau, sur laquelle la voiture roule
+  const { hauteur, creux, mer } = { hauteur: 1000, creux: 0, mer: -Infinity, ...circuit.relief };
   function formule(x, z) {
     const route = trace.plusProche(x, z);
     const pont = trace.avancement(circuit.ponts, route.i);
     const ravin = pont < 0 ? 0 : 220 * Math.min(1, Math.sin(Math.PI * pont) * 2.5)
       * Math.max(0, 1 - Math.max(0, route.distance - 200) / 200);
     const melange = Math.max(0, Math.min(1, (route.distance - 130) / 450)); // plat près de la route
-    const montagne = route.hauteur + (bruitFractal(x * .0022, z * .0022) - .4) * 1000
+    const montagne = route.hauteur + (bruitFractal(x * .0022, z * .0022) - .4) * hauteur - creux
       + bruitFractal(x * .014, z * .014) * 40;
-    return route.hauteur - 7 + (montagne - route.hauteur + 7) * melange - ravin;
+    return Math.max(mer, route.hauteur - 7 + (montagne - route.hauteur + 7) * melange - ravin);
   }
 
   const grille = creerRetouches(objetTerrain, formule);

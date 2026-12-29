@@ -5,8 +5,12 @@
 //  points      [x, z] par lesquels passe la route, lissée entre les points
 //  bosses      [position, ...]       de 0 (départ) à 1 (arrivée)
 //  ponts, tunnels, verglas           [[début, fin], ...]
+//  relief      { hauteur, creux, mer } : facultatif, voir js/circuit/relief.js
 //  couleurs    [sol clair, sol foncé, rochers]
-//  vegetation  sapin, sapin-neige, cactus ou arbre-mort
+//  vegetation  sapin, sapin-neige, cactus, arbre-mort, palmier, arbre-automne ou champignon
+//  piste, sommets                    couleurs facultatives de la route et du haut des montagnes
+//  biome       facultatif : affiché sur la carte du circuit
+//  ambiance    facultatif : ciel, brouillard, lumières et poussière (voir js/ambiance.js)
 // Après une modification, il faut relancer blender/circuits.py (voir README).
 export const CIRCUITS = await (await fetch('donnees/circuits.json')).json();
 

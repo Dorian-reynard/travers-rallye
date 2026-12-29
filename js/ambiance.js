@@ -1,23 +1,31 @@
 // Ciel, brouillard, lumières et caméra de la course.
 import { rendu } from './rendu.js';
 
-export function creerScene() {
+// Le coucher de soleil d'origine ; un circuit peut changer ces couleurs avec « ambiance » dans donnees/circuits.json
+const COUCHANT = {
+  ciel: ['#46366f', '#c2607f', '#ff9a5a', '#ffd27a'], // du haut jusqu'à l'horizon
+  brouillard: '#f09a72', soleil: '#ff9a4d',
+  ombre: '#b79ae0', sol: '#6a4a48',                   // lumière qui vient du ciel, et du sol
+  poussiere: '#f0c291', mottes: '#6b4428',            // derrière les roues, sur la route et à côté
+};
+export const lireAmbiance = circuit => ({ ...COUCHANT, ...circuit.ambiance });
+
+export function creerScene(circuit) {
+  const ambiance = lireAmbiance(circuit);
   const scene = new THREE.Scene();
-  scene.background = creerCiel();
+  scene.background = creerCiel(ambiance.ciel);
   scene.environment = creerReflets();
-  scene.fog = new THREE.Fog('#f09a72', 900, 2800);
-  scene.add(new THREE.HemisphereLight(0xb79ae0, 0x6a4a48, .7));
+  scene.fog = new THREE.Fog(ambiance.brouillard, 900, 2800);
+  scene.add(new THREE.HemisphereLight(ambiance.ombre, ambiance.sol, .7));
   return scene;
 }
 
-function creerCiel() {
+function creerCiel(couleurs) {
   const image = document.createElement('canvas');
   image.width = 2;
   image.height = 256;
   const dessin = image.getContext('2d'), degrade = dessin.createLinearGradient(0, 0, 0, 256);
-  for (const [position, couleur] of [[0, '#46366f'], [.3, '#c2607f'], [.48, '#ff9a5a'], [.6, '#ffd27a']]) {
-    degrade.addColorStop(position, couleur);
-  }
+  [0, .3, .48, .6].forEach((position, i) => degrade.addColorStop(position, couleurs[i]));
   dessin.fillStyle = degrade;
   dessin.fillRect(0, 0, 2, 256);
   return new THREE.CanvasTexture(image);
@@ -45,8 +53,8 @@ export function creerReflets() {
   return reflets;
 }
 
-export function creerSoleil(scene) {
-  const soleil = new THREE.DirectionalLight(0xff9a4d, 1.25);
+export function creerSoleil(scene, circuit) {
+  const soleil = new THREE.DirectionalLight(lireAmbiance(circuit).soleil, 1.25);
   soleil.castShadow = true;
   soleil.shadow.mapSize.set(2048, 2048);
   Object.assign(soleil.shadow.camera, { left: -700, right: 700, top: 700, bottom: -700, near: 1, far: 3000 });

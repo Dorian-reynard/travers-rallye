@@ -1,4 +1,4 @@
-"""Construit les neuf circuits en 3D à partir de donnees/circuits.json.
+"""Construit les circuits en 3D à partir de donnees/circuits.json.
 
     blender -b --python blender/circuits.py               (tous)
     blender -b --python blender/circuits.py -- volcan     (certains)
@@ -146,8 +146,9 @@ class Circuit:
         av = np.array([t.avancement('ponts', i) for i in range(t.nb)])[ind]
         ravin = np.where(av < 0, 0, 220 * np.minimum(1, np.sin(np.pi * np.maximum(av, 0)) * 2.5) * np.maximum(0, 1 - np.maximum(0, d - 200) / 200))
         k = np.clip((d - 130) / 450, 0, 1)
-        montagne = hr + (fractal(X * .0022, Z * .0022) - .4) * 1000 + fractal(X * .014, Z * .014) * 40
-        return hr - 7 + (montagne - hr + 7) * k - ravin, d, hr
+        q = {'hauteur': 1000, 'creux': 0, 'mer': -1e9, **self.c.get('relief', {})}      # expliqués dans relief.js
+        montagne = hr + (fractal(X * .0022, Z * .0022) - .4) * q['hauteur'] - q['creux'] + fractal(X * .014, Z * .014) * 40
+        return np.maximum(q['mer'], hr - 7 + (montagne - hr + 7) * k - ravin), d, hr
 
     def terrain(self):
         X, Z = np.meshgrid(np.linspace(XMIN, XMAX, COLONNES + 1), np.linspace(ZMIN, ZMAX, LIGNES + 1))
@@ -164,7 +165,7 @@ class Circuit:
         """Une couleur unie par triangle, avec les règles du jeu d'origine"""
         x, y, h = (S[F] * 10).mean(1).T
         n = fractal(x * .01, -y * .01)
-        clair, fonce, roche, neige = (np.array(lineaire(k)) for k in (*self.c['couleurs'], '#fff1e8'))
+        clair, fonce, roche, neige = (np.array(lineaire(k)) for k in (*self.c['couleurs'], self.c.get('sommets', '#fff1e8')))
         C = np.where((n > .5)[:, None], clair, fonce)
         C = np.where((h - hr[F].mean(1) + n * 120 > 180)[:, None], roche, C)
         C = np.where((h + n * 160 > 780)[:, None], neige, C)
@@ -172,7 +173,14 @@ class Circuit:
         a, b, c = S[F].transpose(1, 0, 2)
         normale = np.cross(b - a, c - a)
         raide = np.abs(normale[:, 2]) < .5 * np.linalg.norm(normale, axis=1)
-        return np.where(raide[:, None], roche * (.72 + .5 * n)[:, None], C)
+        C = np.where(raide[:, None], roche * (.72 + .5 * n)[:, None], C)
+        if 'relief' in self.c:                                  # plages, puis hauts-fonds et large
+            mer = self.c['relief']['mer']
+            z = (S[F] * 10)[:, :, 2]
+            sable, haut_fond, large = (np.array(lineaire(k)) for k in ('#f0dcaa', '#4fc9cf', '#2ba6c4'))
+            C = np.where((h < mer + 45)[:, None], sable * (.9 + .2 * n)[:, None], C)
+            C = np.where((z.max(1) <= mer + 1)[:, None], np.where((n > .5)[:, None], haut_fond, large), C)
+        return C
 
     # ---------- Falaises ----------
     def falaises(self):
@@ -271,6 +279,9 @@ class Circuit:
             c = np.array(lineaire(hexa))
             if self.c['id'] == 'volcan':
                 return c.mean() * np.array([.42, .34, .33]) + c * .06       # cendre
+            if 'piste' in self.c:                                           # même dessin, autre teinte
+                p = np.array(lineaire(self.c['piste']))
+                return p * c.mean() / .36 * (1.15 if bord else 1)           # .36 : clarté de la piste d'origine
             if neige:                                                       # terre gelée, talus enneigés
                 return np.array(lineaire('#dfe9f3')) if bord else c * .35 + c.mean() * np.array([.50, .46, .46])
             return c
@@ -382,11 +393,73 @@ class Circuit:
             obs += [tube(m, (.15, .1, z), b, .12, 5, .04), tube(m, [v * .6 + w * .4 for v, w in zip(b, (.15, .1, z))], (b[0] * .7 - b[1] * .4, b[1] * .7 + b[0] * .4, b[2] + .5), .06, 4, .02)]
         return obs
 
+    def palmier(self, graine):
+        """Un tronc courbé et une couronne de palmes pliées en deux"""
+        r = np.random.default_rng(graine)
+        tronc, vert, vert2, coco = matiere('Tronc_palmier', '#a07a50', .95), matiere('Palme', '#3f9a4a', .9), matiere('Palme_claire', '#63b552', .9), matiere('Coco', '#5a3a24', .9)
+        penche, h = r.uniform(.5, 1.5), r.uniform(5.6, 7.2)
+        P = [(penche * (k / 4) ** 2, 0, -1 + (h + 1) * k / 4) for k in range(5)]
+        obs = [tube(tronc, P[k], P[k + 1], .42 - .05 * k, 6, .34 - .05 * k) for k in range(4)]
+        x, _, z = P[-1]
+        for k in range(7):
+            a, l = 6.283 * k / 7 + r.uniform(-.2, .2), r.uniform(2.7, 3.4)
+            c, s = math.cos(a), math.sin(a)
+            def p(u, w, dz): return (x + c * u - s * w, s * u + c * w, z + dz)
+            V = [p(0, 0, 0), p(l * .5, .62, .25), p(l * .5, 0, .62), p(l * .5, -.62, .25), p(l, 0, -1.0)]
+            F = [(0, 1, 2), (0, 2, 3), (1, 4, 2), (2, 4, 3)]
+            obs.append(objet('palme', V + [(a, b, h - .06) for a, b, h in V], F + [tuple(5 + i for i in f[::-1]) for f in F], [vert if k % 2 else vert2], lisse=1))
+        for k in range(3):
+            obs.append(sphere(coco, (x + .32 * math.cos(k * 2.1), .32 * math.sin(k * 2.1), z - .25), (.24,) * 3, 6, 4))
+        return obs
+
+    def arbre_automne(self, graine):
+        """Un tronc et des boules de feuilles à facettes ; chaque prototype a sa couleur"""
+        r = np.random.default_rng(graine)
+        teintes = [('#c8472a', '#e06a2c'), ('#e0962c', '#f0b840'), ('#a83a2a', '#d9772e')][graine % 3]
+        feuilles = [matiere(f'Feuilles_{graine % 3}_{k}', t, .95) for k, t in enumerate(teintes)]
+        obs = [tube(matiere('Tronc_automne', '#5c4030', .95), (0, 0, -1), (0, 0, 3.4), .42, 6, .3)]
+        for k, (x, y, z, e) in enumerate([(0, 0, 4.6, 2.1), (1.1, .5, 3.7, 1.4), (-1.0, -.6, 4.0, 1.5), (.1, .2, 6.2, 1.3)]):
+            o = self.tas(feuilles[k % 2], e * r.uniform(.92, 1.08), graine * 10 + k, .85)
+            o.location = (x, y, z)
+            obs.append(o)
+        return obs
+
+    def champignon(self, graine, taille=1.):
+        """Un pied évasé et un chapeau à pois"""
+        r = np.random.default_rng(graine)
+        pied, dessous = matiere('Pied', '#e9dcc8', .9), matiere('Lamelles', '#c9b2c9', .9)
+        chapeau = matiere(f'Chapeau_{graine % 3}', ['#d23f78', '#7a4fd0', '#25a7a0'][graine % 3], .8)
+        pois = matiere('Pois', '#ffe9b8', .5, 0, 1, .9)
+        h, l = r.uniform(4.2, 6) * taille, r.uniform(2.2, 3) * taille
+        obs = [tube(pied, (0, 0, -1 * taille), (0, 0, h * .55), .75 * taille, 7, .5 * taille), tube(pied, (0, 0, h * .55), (0, 0, h), .5 * taille, 7, .6 * taille),
+               tube(dessous, (0, 0, h - .35 * taille), (0, 0, h), .7 * taille, 9, l),
+               tube(chapeau, (0, 0, h), (0, 0, h + .9 * taille), l, 9, l * .78), tube(chapeau, (0, 0, h + .9 * taille), (0, 0, h + 1.7 * taille), l * .78, 9, l * .12)]
+        for k in range(6):
+            a = 6.283 * k / 6 + r.uniform(-.25, .25)
+            d, z = (l * .86, h + .55 * taille) if k % 2 else (l * .48, h + 1.28 * taille)
+            obs.append(sphere(pois, (d * math.cos(a), d * math.sin(a), z), (.3 * taille, .3 * taille, .2 * taille), 6, 4))
+        return obs
+
+    def petits(self, sorte):
+        """Petit décor près de la route : sans « rayon », la voiture passe au travers"""
+        if sorte == 'palmier':                                  # buissons et étoiles de mer
+            buisson, etoile = matiere('Buisson', '#57a84a', .95), matiere('Etoile', '#f0703c', .9)
+            branches = [(1.0 * math.cos(k * 1.2566), 1.0 * math.sin(k * 1.2566)) for k in range(5)]
+            return [[self.tas(buisson, .9, 41, .7)], [tube(etoile, (0, 0, .12), (x * .55, y * .55, .04), .17, 4, .05) for x, y in branches]]
+        if sorte == 'arbre-automne':                            # citrouilles et tas de feuilles
+            orange, tige = matiere('Citrouille', '#e8791c', .85), matiere('Tige', '#4d6b35', .95)
+            tas = self.tas(matiere('Tas_feuilles', '#d0622a', 1.), 1.1, 43, .35)
+            return [[sphere(orange, (0, 0, .4), (.62, .62, .48), 8, 5), tube(tige, (0, 0, .8), (.08, 0, 1.15), .09, 5, .06)], [tas]]
+        if sorte == 'champignon':
+            return [self.champignon(k, .2) for k in (4, 5, 6)]
+        return []
+
     # ---------- Décor ----------
     def decor(self):
         t, m, r = self.t, self.m, self.alea
         sorte = self.c['vegetation']
-        fab = {'sapin': self.sapin, 'sapin-neige': lambda g: self.sapin(g, True), 'cactus': self.cactus, 'arbre-mort': self.arbre_mort}[sorte]
+        fab = {'sapin': self.sapin, 'sapin-neige': lambda g: self.sapin(g, True), 'cactus': self.cactus, 'arbre-mort': self.arbre_mort,
+               'palmier': self.palmier, 'arbre-automne': self.arbre_automne, 'champignon': self.champignon}[sorte]
         plantes = [self.prototype(f'{sorte}_{k}', fab(k + 3)) for k in range(3)]
         rochers = [self.prototype(f'Rocher_{k}', [self.tas(m['roche'], 1.75, k + 11)]) for k in range(3)]
         borne = {}
@@ -396,8 +469,9 @@ class Circuit:
         # Arbres du jeu d'origine, aux mêmes endroits
         lieux = np.array([((k * 977) % 4200 - 700, (k * 613 + k * k * 7) % 3400 - 650) for k in range(700)], float)
         haut, d, _ = self.relief(*lieux.T)
+        mer = self.c.get('relief', {}).get('mer', -1e9)
         for k, (x, z) in enumerate(lieux):
-            if d[k] > 160 and haut[k] < 650:
+            if d[k] > 160 and haut[k] < 650 and haut[k] > mer + 2:    # rien ne pousse dans l'eau
                 self.poser('Arbre', plantes[k % 3], x, haut[k] - 2, z, r.uniform(0, 6.28), r.uniform(.9, 1.1), rayon=9)
 
         for k in range(12, t.nb - 10, 13):                      # rochers au bord de la piste
@@ -405,6 +479,15 @@ class Circuit:
             if t.murs(k) or t.proche(np.array([x]), np.array([z]))[0][0] < 110:
                 continue
             self.poser('Rocher', rochers[k % 3], x, self.hauteur(x, z) + 5, z, r.uniform(0, 6.28), rayon=14)
+        r2 = np.random.default_rng(3 + sum(map(ord, self.c['id'])))
+        petits = [self.prototype(f'Petit_{k}', obs) for k, obs in enumerate(self.petits(sorte))]
+        for k in range(4, t.nb - 4) if petits else ():
+            for cote in (-1, 1):
+                x, _, z = t.bord(k, cote * r2.uniform(112, 260))
+                p, e, a, tirage = int(r2.integers(len(petits))), r2.uniform(.8, 1.7), r2.uniform(0, 6.28), r2.random()
+                y, dist = self.hauteur(x, z), t.proche(np.array([x]), np.array([z]))[0][0]
+                if tirage < .45 and not t.murs(k) and dist > 105 and y > mer + 2:
+                    self.poser('Petit', petits[p], x, y, z, a, e)
         for k in range(2, t.nb, 2):
             if t.murs(k):
                 continue
