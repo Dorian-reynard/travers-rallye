@@ -83,6 +83,21 @@ reprenant de la vitesse et du turbo à chaque fois. Si une seule ligne droite da
 `biome` et `ambiance` (ciel, brouillard, lumières, poussière) sont facultatifs. `relief` aussi : avec `mer`, l'eau remplace
 tout ce qui est plus bas, et la voiture roule dessus.
 
+## Le serveur des IA
+
+`python3 ia/serveur.py` lance une copie du jeu où dix IA apprennent à conduire : http://localhost:8020/ia les montre, et
+http://localhost:8020 permet de courir contre elles. Leur classement (`ia/classement-ia.db`) est séparé de celui des joueurs.
+Il faut un Mac : le moteur JavaScript utilisé est celui de macOS.
+
+- `ia/cerveau.js` : ce que l'IA voit (24 nombres), et le petit réseau de neurones qui choisit les touches 20 fois par seconde.
+- `ia/evolution.js` : la sélection naturelle. Les plus rapides ont des enfants, avec des mutations. Voiture et runes sont des gènes.
+  Après 250 générations sans progrès, la lignée s'éteint et repart avec des inconnus ; son record est gardé.
+- `ia/pilotes.json` : les dix comptes et leur caractère (taille du clan, force des mutations, mélange des gènes...).
+- `ia/serveur.py` : partage le temps de calcul entre les IA, et publie leurs records. `--coeurs 5` va plus vite, et chauffe plus.
+
+Chaque IA a un cerveau par circuit. Sur un nouveau circuit, elle part d'un cerveau qui a déjà réussi ailleurs.
+Pour tout recommencer : arrêter le serveur, puis effacer `ia/populations/` et `ia/classement-ia.db`.
+
 ## Équilibrer les voitures
 
 Les réglages sont dans `donnees/voitures.json` (expliqués dans `js/donnees/voitures.js`), et les jauges

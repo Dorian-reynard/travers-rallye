@@ -35,6 +35,8 @@ PSEUDO = re.compile(r"[\w][\w .'-]{0,14}[\w]")
 TAILLE_MAX, TAILLE_FANTOME = 2000, 60_000  # octets acceptés dans une demande
 DUREE_FANTOME = 120                     # secondes : au-delà, le parcours n'est pas gardé
 DUREE_SESSION = 90 * 24 * 3600          # secondes pendant lesquelles on reste connecté
+COOKIE = 'session'                      # un autre nom par serveur : les ports d'un même ordinateur partagent leurs cookies
+TOUT_VOIR = False                       # vrai : les courses se revoient sans la médaille d'or (serveur des IA)
 ESSAIS_MAX, ATTENTE = 8, 300            # au plus 8 essais de connexion en 5 minutes
 POINTS = (25, 18, 15, 12, 10, 8, 6, 4, 2)  # classement général ; ensuite 1 point pour chaque circuit terminé
 
@@ -263,7 +265,7 @@ def classement(base, circuit, joueur, limite=10):
                                   (circuit, moi['temps'])).fetchone()
     a_revoir = meilleur_parcours(base, circuit)
     pilote = PILOTE.get(circuit) if moi and vaut_l_or(circuit, moi['temps']) else None
-    return {'scores': scores, 'moi': moi and ligne_score(moi), 'devant': devant and ligne_score(devant),
+    return {'libre': TOUT_VOIR, 'scores': scores, 'moi': moi and ligne_score(moi), 'devant': devant and ligne_score(devant),
             'pilote': pilote and {c: pilote[c] for c in ('voiture', 'runes', 'temps')},
             'aRevoir': a_revoir and {'pseudo': a_revoir['pseudo'], 'temps': a_revoir['temps']}}
 
@@ -384,6 +386,8 @@ def meilleur_parcours(base, circuit):
 
 def exiger_l_or(base, circuit, joueur):
     """Les courses à revoir montrent des raccourcis : il faut d'abord en avoir trouvé un"""
+    if TOUT_VOIR:
+        return
     if not joueur:
         raise Refus('Connecte-toi pour revoir cette course', 401)
     score = base.execute('SELECT temps FROM scores WHERE joueur_id = ? AND circuit = ?', (joueur['id'], circuit)).fetchone()
@@ -420,13 +424,13 @@ class Serveur(SimpleHTTPRequestHandler):
         if cookie is not None:
             # HttpOnly : illisible en JavaScript. SameSite : jamais envoyé depuis un autre site
             duree = DUREE_SESSION if cookie else 0
-            self.send_header('Set-Cookie', f'session={cookie}; Path=/; Max-Age={duree}; HttpOnly; SameSite=Strict')
+            self.send_header('Set-Cookie', f'{COOKIE}={cookie}; Path=/; Max-Age={duree}; HttpOnly; SameSite=Strict')
         self.end_headers()
         self.wfile.write(corps)
 
     def jeton(self):
         try:
-            cookie = SimpleCookie(self.headers.get('Cookie', '')).get('session')
+            cookie = SimpleCookie(self.headers.get('Cookie', '')).get(COOKIE)
         except CookieError:
             return None
         return cookie and cookie.value

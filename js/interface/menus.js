@@ -4,7 +4,7 @@ import { CIRCUITS, TYPES } from '../donnees/circuits.js';
 import { RUNES, EMPLACEMENTS, changerRune, retenirRunes } from '../donnees/runes.js';
 import { jeu, preparerCourse, preparerRediffusion, arreterRediffusion } from '../jeu.js';
 import { lireRecord, formaterTemps } from '../records.js';
-import { compte, sortir } from '../compte.js';
+import { compte, sortir, retrouverCompte } from '../compte.js';
 import { ecran, afficher, brancher, bouton, echapper, nomCourt } from './ecran.js';
 import { ouvrirSession, ecranConnexion } from './connexion.js';
 import { afficherClassement, ecart, place } from './classement.js';
@@ -39,7 +39,7 @@ function retour() {
 // Le haut de tous les écrans, sauf le menu principal et la course : où mène le retour, et où on est
 function entete(milieu) {
   const noms = new Map([[ecranAccueil, 'Menu principal'], [ecranCircuits, 'Circuits'], [ecranGarage, 'Garage'], [ecranRunes, 'Runes'],
-    [ecranClassement, 'Classement'], [ecranRediffusion, 'Rediffusion'], [ecranPause, 'Pause'], [ecranResultats, 'Résultats']]);
+    [ecranClassement, 'Classement'], [ecranRediffusion, 'Rediffusion'], [ecranPause, 'Pause'], [ecranResultats, 'Résultats'], [ecranEntree, 'Jeu']]);
   return `<header class="entete"><button class="retour" data-action="retour">‹ ${noms.get(chemin.at(-2))}</button>${milieu}</header>`;
 }
 
@@ -114,9 +114,22 @@ const ecranClassement = () => afficherClassement(circuitClasse, {
 });
 
 let filmDuPilote = false; // la rediffusion montre le pilote automatique, ou le meilleur joueur
+let filmDe = '';          // ou ce joueur-là
+
+// Ouvre directement une course, depuis la page des IA : /?revoir=volcan&pseudo=IA Ada
+export async function ouvrirFilm(circuit, pseudo) {
+  await retrouverCompte().catch(() => {}); // on peut regarder sans compte
+  chemin = [ecranEntree];
+  circuitClasse = circuit;
+  filmDe = pseudo;
+  aller(ecranRediffusion);
+}
+
+const ecranEntree = () => ouvrirSession(() => { chemin = []; aller(ecranAccueil); });
 
 function revoir(pilote) {
   filmDuPilote = pilote;
+  filmDe = '';
   aller(ecranRediffusion);
 }
 
@@ -132,7 +145,7 @@ async function ecranRediffusion() {
   afficher('<p>Chargement…</p>', actions, 'rediffusion', entete(`<h2>${circuit.nom}</h2>`));
   const contenu = ecran.querySelector('.contenu'), chrono = document.createElement('strong');
   try {
-    const film = pilote ? await trouverPilote(circuit) : await lireMeilleurParcours(circuit);
+    const film = pilote ? await trouverPilote(circuit) : await lireMeilleurParcours(circuit, filmDe);
     if (!film) throw new Error('Pilote automatique indisponible');
     if (!contenu.isConnected || !await preparerRediffusion(circuit, film, chrono)) return;
     const equipement = [nomCourt(film.voiture), ...RUNES.filter(r => film.runes.includes(r.id)).map(r => r.nom)].join(' · ');

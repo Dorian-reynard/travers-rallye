@@ -1,0 +1,233 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Travers : les IA évoluent</title>
+<style>
+  :root { --jaune: #ffd23f; --bleu: #7fd8ff; --fond: #14101f; --panneau: #211a33; }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--fond); color: #fff; font: 15px/1.4 system-ui, sans-serif; }
+  header { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 20px; padding: 16px 20px 10px; }
+  h1 { margin: 0; font-size: 24px; font-style: italic; font-weight: 900; }
+  header p { flex: 1; min-width: 200px; margin: 0; opacity: .8; font-variant-numeric: tabular-nums; }
+  button, a.bouton { padding: 8px 16px; font: 600 14px system-ui; color: #fff; background: #ffffff1a; border: 0; border-radius: 10px; cursor: pointer; text-decoration: none; }
+  button:hover, a.bouton:hover { background: #ffffff33; }
+  :focus-visible { outline: 2px solid var(--jaune); outline-offset: 2px; }
+  a.principal { background: var(--jaune); color: #222; }
+  a.principal:hover { background: #ffe07a; }
+  #circuits { display: flex; gap: 6px; padding: 4px 20px 14px; overflow-x: auto; }
+  #circuits button { flex: none; text-align: left; }
+  #circuits small { display: block; font-weight: 400; opacity: .75; font-variant-numeric: tabular-nums; }
+  #circuits [aria-pressed=true] { background: #fff; color: #222; }
+  main { display: grid; grid-template-columns: 340px minmax(0, 1fr); gap: 16px; padding: 0 20px 20px; }
+  ol { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; align-content: start; }
+  .ia { width: 100%; display: grid; grid-template-columns: 22px 1fr auto; gap: 0 10px; align-items: center; text-align: left; background: var(--panneau); border: 2px solid transparent; }
+  .ia[aria-pressed=true] { border-color: var(--jaune); }
+  .ia i { grid-row: span 2; width: 12px; height: 12px; border-radius: 50%; background: var(--couleur); }
+  .ia strong { font-size: 16px; font-variant-numeric: tabular-nums; }
+  .ia small { font-weight: 400; opacity: .75; }
+  .ia strong, .ia small:last-child { justify-self: end; }
+  .ia .active { color: var(--bleu); opacity: 1; }
+  section { background: var(--panneau); border-radius: 14px; padding: 14px; }
+  .titre { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-bottom: 10px; }
+  .titre h2 { flex: 1; min-width: 180px; margin: 0; font-size: 18px; }
+  .titre [aria-pressed=true] { background: var(--bleu); color: #222; }
+  canvas { display: block; width: 100%; border-radius: 10px; background: #1a1428; }
+  #piste { height: min(52vh, 520px); }
+  #courbe { height: 130px; }
+  #details { margin: 10px 0; }
+  h3 { margin: 14px 0 6px; font-size: 14px; opacity: .8; }
+  @media (min-width: 861px) { #circuits { flex-wrap: wrap; } }
+  @media (max-width: 860px) { main { grid-template-columns: minmax(0, 1fr); } main section { order: -1; } #piste { height: 300px; } }
+</style>
+</head>
+<body>
+<header>
+  <h1>Les IA évoluent</h1>
+  <p id="bilan" role="status">Chargement…</p>
+  <button id="pause">Mettre en pause</button>
+  <a class="bouton" href="/">Jouer contre elles</a>
+</header>
+<nav id="circuits" aria-label="Circuits"></nav>
+<main>
+  <ol id="ias"></ol>
+  <section>
+    <div class="titre">
+      <h2 id="nom"></h2>
+      <button id="vue-generation">Sa dernière génération</button>
+      <button id="vue-records">Les 10 records</button>
+      <a class="bouton principal" id="film" target="_blank" rel="noopener">Voir en 3D</a>
+    </div>
+    <canvas id="piste" role="img" aria-label="Le circuit vu du dessus, avec les voitures des IA"></canvas>
+    <p id="details"></p>
+    <h3>Son meilleur temps, génération après génération</h3>
+    <canvas id="courbe" role="img" aria-label="Courbe du meilleur temps selon la génération"></canvas>
+  </section>
+</main>
+<script type="module">
+import { creerTrace } from '/js/circuit/trace.js';
+
+const COULEURS = ['#ffd23f', '#ff6b5e', '#7fd8ff', '#7be07b', '#ff9ad5', '#ff9d3f', '#b59bff', '#4fe0c0', '#e6e6e6', '#d2a679'];
+const FRAICHEUR = 4000, PAUSE = 1; // ms entre deux demandes au serveur ; secondes avant de rejouer la course
+const $ = id => document.getElementById(id);
+const lire = async adresse => (await fetch(adresse)).json();
+const [CIRCUITS, VOITURES, RUNES] = await Promise.all(['circuits', 'voitures', 'runes'].map(n => lire(`/donnees/${n}.json`)));
+const nomVoiture = id => VOITURES.find(v => v.id === id)?.nom.split(' ')[0] ?? '';
+const secondes = t => t ? `${t.toFixed(3).replace('.', ',')} s` : '--';
+
+let circuit = CIRCUITS.find(c => c.id === location.hash.slice(1)) ?? CIRCUITS[7], trace = creerTrace(circuit);
+let choisie = null, vue = 'generation', infos = null, courses = [], depart = performance.now();
+const couleurs = {}; // chaque IA garde la sienne partout
+
+async function rafraichir(recommencer = false) {
+  const demande = `${circuit.id} ${choisie}`;
+  try {
+    const recu = await lire(`/api/ia/circuit?circuit=${circuit.id}`);
+    if (demande !== `${circuit.id} ${choisie}`) return; // on a cliqué ailleurs entre-temps
+    infos = recu;
+    [...infos.pilotes].sort((a, b) => a.pseudo < b.pseudo ? -1 : 1).forEach((p, i) => { couleurs[p.pseudo] = COULEURS[i]; });
+    choisie ??= infos.pilotes[0].pseudo;
+    if (recommencer || performance.now() - depart > dureeCourse() * 1000) await prendreCourses();
+    afficher();
+  } catch { $('bilan').textContent = 'Le serveur des IA ne répond plus.'; }
+}
+
+// On ne change de génération qu'à la fin de la course affichée
+async function prendreCourses() {
+  const cible = circuit.id;
+  const nouvelles = vue === 'records'
+    ? infos.pilotes.filter(p => p.parcours).map(p => ({ parcours: p.parcours, temps: p.temps, couleur: couleurs[p.pseudo], nom: p.pseudo.slice(3) }))
+    : (await lire(`/api/ia/generation?circuit=${cible}&pseudo=${encodeURIComponent(choisie)}`)).courses;
+  if (cible !== circuit.id) return;
+  courses = nouvelles;
+  depart = performance.now();
+}
+
+const dureeCourse = () => Math.max(0, ...courses.slice(0, vue === 'records' ? 10 : 5).map(c => c.parcours.length / 10)) + PAUSE;
+
+// ---------- Les textes ----------
+
+function afficher() {
+  const ia = infos.pilotes.find(p => p.pseudo === choisie), focus = document.activeElement?.dataset;
+  $('bilan').textContent = `${infos.generations.toLocaleString('fr')} générations au total${infos.marche ? '' : ' · en pause'}`;
+  $('pause').textContent = infos.marche ? 'Mettre en pause' : 'Reprendre l\'évolution';
+  $('circuits').innerHTML = CIRCUITS.map(c => {
+    const m = infos.meilleurs[c.id];
+    return `<button data-circuit="${c.id}" aria-pressed="${c === circuit}">${c.nom}<small>${m ? `${secondes(m.temps)} · ${m.pseudo.slice(3)}` : 'pas encore arrivées'}</small></button>`;
+  }).join('');
+  $('ias').innerHTML = infos.pilotes.map(p => `<li><button class="ia" data-ia="${p.pseudo}" aria-pressed="${p.pseudo === choisie}" style="--couleur:${couleurs[p.pseudo]}">
+    <i></i><span>${p.pseudo}</span><strong>${p.temps ? secondes(p.temps) : p.progres ? `${Math.round(p.progres * 100)} %` : '--'}</strong>
+    <small class="${p.enCours ? 'active' : ''}">${p.enCours ? 'évolue en ce moment' : `génération ${p.generation}`}</small><small>${nomVoiture(p.voiture)}</small></button></li>`).join('');
+  if (focus?.ia) document.querySelector(`[data-ia="${focus.ia}"]`)?.focus();
+  if (focus?.circuit) document.querySelector(`[data-circuit="${focus.circuit}"]`)?.focus();
+  $('nom').textContent = vue === 'records' ? `Les records sur ${circuit.nom}` : `${ia.pseudo} sur ${circuit.nom}`;
+  $('vue-generation').setAttribute('aria-pressed', vue === 'generation');
+  $('vue-records').setAttribute('aria-pressed', vue === 'records');
+  $('film').hidden = !ia.temps;
+  $('film').href = `/?revoir=${circuit.id}&pseudo=${encodeURIComponent(ia.pseudo)}`;
+  const runes = RUNES.filter(r => ia.runes?.includes(r.id)).map(r => r.nom).join(', ');
+  $('details').textContent = !ia.generation ? `${ia.caractere}. Pas encore née sur ce circuit.`
+    : `${ia.caractere}. ${ia.population} pilotes par génération. Gènes du champion : ${nomVoiture(ia.voiture)}, ${runes}.`
+      + (ia.extinctions ? ` ${ia.extinctions} extinction${ia.extinctions > 1 ? 's' : ''}.` : '');
+  dessinerCourbe(ia);
+}
+
+$('circuits').onclick = e => {
+  const id = e.target.closest('[data-circuit]')?.dataset.circuit;
+  if (!id) return;
+  circuit = CIRCUITS.find(c => c.id === id);
+  trace = creerTrace(circuit);
+  [courses, choisie] = [[], null];
+  history.replaceState(null, '', `#${id}`);
+  rafraichir(true);
+};
+$('ias').onclick = e => {
+  const pseudo = e.target.closest('[data-ia]')?.dataset.ia;
+  if (!pseudo) return;
+  choisie = pseudo;
+  vue = 'generation';
+  rafraichir(true);
+};
+$('vue-generation').onclick = () => { vue = 'generation'; rafraichir(true); };
+$('vue-records').onclick = () => { vue = 'records'; rafraichir(true); };
+$('pause').onclick = async () => {
+  const reponse = await fetch('/api/ia/pause', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' });
+  if (reponse.ok) rafraichir();
+  else $('bilan').textContent = (await reponse.json()).erreur;
+};
+
+// ---------- Les dessins ----------
+
+function preparer(toile) {
+  const { clientWidth: l, clientHeight: h } = toile, d = devicePixelRatio || 1;
+  if (toile.width !== Math.round(l * d) || toile.height !== Math.round(h * d)) [toile.width, toile.height] = [Math.round(l * d), Math.round(h * d)];
+  const c = toile.getContext('2d');
+  c.setTransform(d, 0, 0, d, 0, 0);
+  c.clearRect(0, 0, l, h);
+  return [c, l, h];
+}
+
+function dessinerPiste() {
+  const [c, l, h] = preparer($('piste')), x = trace.points.map(p => p[0]), z = trace.points.map(p => p[1]);
+  const xMin = Math.min(...x) - 250, zMin = Math.min(...z) - 250, largeur = Math.max(...x) + 250 - xMin, hauteur = Math.max(...z) + 250 - zMin;
+  const k = Math.min(l / largeur, h / hauteur), ox = (l - largeur * k) / 2, oz = (h - hauteur * k) / 2;
+  const ecran = (px, pz) => [ox + (px - xMin) * k, oz + (pz - zMin) * k];
+  c.lineJoin = c.lineCap = 'round';
+  c.beginPath();
+  trace.points.forEach(p => c.lineTo(...ecran(p[0], p[1])));
+  c.strokeStyle = '#4a4066'; c.lineWidth = 180 * k; c.stroke();
+  const [dx, dz] = ecran(x[1], z[1]), [ax, az] = ecran(x.at(-3), z.at(-3));
+  c.font = '600 12px system-ui'; c.fillStyle = '#fff'; c.textAlign = 'center';
+  c.fillText('Départ', dx, dz - 100 * k - 4); c.fillText('Arrivée', ax, az - 100 * k - 4);
+
+  const temps = (performance.now() - depart) / 100; // en images du parcours : 10 par seconde
+  if (!courses.length) { c.fillText('Sa prochaine génération n\'a pas encore couru', l / 2, h / 2); return; }
+  // La plus rapide est dessinée en dernier, par-dessus les autres
+  [...courses].reverse().forEach((course, rang, liste) => {
+    const premiere = rang === liste.length - 1, P = course.parcours, fin = P.length - 1, i = Math.min(fin, Math.floor(temps));
+    const suivant = P[Math.min(fin, i + 1)], t = i < fin ? temps - i : 0;
+    const [px, pz] = ecran(P[i][0] + (suivant[0] - P[i][0]) * t, P[i][1] + (suivant[1] - P[i][1]) * t);
+    const couleur = course.couleur ?? (premiere ? couleurs[choisie] : '#ffffff'), perdue = !course.temps && i >= fin;
+    c.globalAlpha = course.couleur || premiere ? .9 : perdue ? .12 : .4;
+    if (course.couleur || premiere) {
+      c.beginPath();
+      for (let n = 0; n <= i; n++) c.lineTo(...ecran(P[n][0], P[n][1]));
+      c.lineTo(px, pz);
+      c.strokeStyle = couleur; c.lineWidth = 2; c.stroke();
+    }
+    c.beginPath(); c.arc(px, pz, premiere || course.couleur ? 6 : 4, 0, 7); c.fillStyle = couleur; c.fill();
+    if (course.nom) { c.textAlign = 'left'; c.fillText(course.nom, px + 9, pz + 4); }
+    c.globalAlpha = 1;
+  });
+  c.textAlign = 'left'; c.fillStyle = '#fff'; c.font = '800 18px system-ui';
+  c.fillText(`${Math.min(temps / 10, dureeCourse() - PAUSE).toFixed(1).replace('.', ',')} s`, 14, 26);
+}
+
+function dessinerCourbe(ia) {
+  const [c, l, h] = preparer($('courbe')), points = ia.historique.filter(p => p[1]);
+  c.font = '12px system-ui'; c.fillStyle = '#fff';
+  if (!points.length) { c.fillText(ia.generation ? 'Aucun de ses pilotes n\'a encore atteint l\'arrivée.' : 'Pas encore de génération ici.', 14, h / 2); return; }
+  // Générations sur une échelle qui se resserre : les progrès sont rapides au début
+  const g = 56, bas = h - 22, x = n => g + (l - g - 14) * Math.log(1 + n) / Math.log(1 + ia.generation);
+  const haut = points[0][1], mini = points.at(-1)[1], y = t => haut === mini ? bas / 2 : 14 + (bas - 24) * (haut - t) / (haut - mini);
+  c.beginPath();
+  points.forEach(([n, t], i) => { if (i) c.lineTo(x(n), y(points[i - 1][1])); c.lineTo(x(n), y(t)); });
+  c.lineTo(l - 14, y(mini));
+  c.strokeStyle = couleurs[ia.pseudo]; c.lineWidth = 2.5; c.lineJoin = 'round'; c.stroke();
+  c.textAlign = 'right';
+  c.fillText(`${haut.toFixed(1).replace('.', ',')} s`, g - 8, y(haut) + 4);
+  if (haut !== mini) c.fillText(`${mini.toFixed(1).replace('.', ',')} s`, g - 8, y(mini) + 4);
+  c.globalAlpha = .7;
+  c.fillText(`génération ${ia.generation}`, l - 14, h - 5);
+  c.textAlign = 'left'; c.fillText(`${points[0][0]}`, x(points[0][0]), h - 5);
+  c.globalAlpha = 1;
+}
+
+(function animer() { dessinerPiste(); requestAnimationFrame(animer); })();
+addEventListener('resize', () => infos && dessinerCourbe(infos.pilotes.find(p => p.pseudo === choisie)));
+await rafraichir(true);
+setInterval(() => { if (!document.hidden) rafraichir(); }, FRAICHEUR);
+</script>
+</body>
+</html>

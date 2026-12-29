@@ -1,0 +1,12 @@
+[
+  { "pseudo": "IA Darwin", "caractere": "Équilibré : un peu de tout", "voiture": "lynx", "population": 40, "mutation": 1, "croisement": 0.3, "immigres": 0.05 },
+  { "pseudo": "IA Ada", "caractere": "Perfectionniste : de toutes petites mutations", "voiture": "coccinelle", "population": 40, "mutation": 0.4, "croisement": 0.2, "immigres": 0.03 },
+  { "pseudo": "IA Turing", "caractere": "Tête brûlée : des mutations énormes", "voiture": "eclair", "population": 40, "mutation": 2.5, "croisement": 0.2, "immigres": 0.05 },
+  { "pseudo": "IA Mendel", "caractere": "Famille nombreuse : mélange beaucoup les gènes", "voiture": "fleche", "population": 50, "mutation": 1, "croisement": 0.8, "immigres": 0.03 },
+  { "pseudo": "IA Curie", "caractere": "Exploratrice : accueille beaucoup d'inconnus", "voiture": "chamois", "population": 40, "mutation": 1.5, "croisement": 0.3, "immigres": 0.2 },
+  { "pseudo": "IA Newton", "caractere": "Grand clan : 80 pilotes par génération", "voiture": "bison", "population": 80, "mutation": 1, "croisement": 0.4, "immigres": 0.05 },
+  { "pseudo": "IA Hopper", "caractere": "Petit clan : des générations très rapides", "voiture": "lynx", "population": 16, "mutation": 1.2, "croisement": 0.2, "immigres": 0.06 },
+  { "pseudo": "IA Pascal", "caractere": "Solitaire : aucun mélange de gènes", "voiture": "coccinelle", "population": 40, "mutation": 0.8, "croisement": 0, "immigres": 0.05 },
+  { "pseudo": "IA Galois", "caractere": "Imprévisible : gros risques, petit clan", "voiture": "eclair", "population": 24, "mutation": 3, "croisement": 0.5, "immigres": 0.12 },
+  { "pseudo": "IA Fourier", "caractere": "Patient : grand clan, petites mutations", "voiture": "fleche", "population": 60, "mutation": 0.6, "croisement": 0.3, "immigres": 0.03 }
+]

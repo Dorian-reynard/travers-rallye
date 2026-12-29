@@ -50,7 +50,7 @@ function noterRangs({ moi, mesRangs }) {
 
 // ---------- Un circuit ----------
 
-function tableauCircuit(circuit, { scores, moi, devant, aRevoir, pilote }) {
+function tableauCircuit(circuit, { scores, moi, devant, aRevoir, pilote, libre }) {
   const premier = scores[0]?.temps;
   const ligne = s => ({
     ...s, image: miniature(s.voiture), valeur: formaterTemps(s.temps, 3),
@@ -58,13 +58,14 @@ function tableauCircuit(circuit, { scores, moi, devant, aRevoir, pilote }) {
     ecart: s.temps > premier ? `+${ecart(s.temps - premier)}` : '',
     part: premier / s.temps,
   });
-  return cibleCircuit(scores, moi, devant) + courses(circuit, moi, aRevoir, pilote) + podium(scores.slice(0, 3).map(ligne)) + liste(scores.map(ligne), moi && ligne(moi));
+  return cibleCircuit(scores, moi, devant) + courses(circuit, moi, aRevoir, pilote, libre) + podium(scores.slice(0, 3).map(ligne)) + liste(scores.map(ligne), moi && ligne(moi));
 }
 
 // Les courses à revoir montrent des raccourcis : il faut d'abord l'or (le serveur le vérifie aussi).
+// « libre » : le serveur des IA montre tout, même sans l'or.
 // « pilote » est le pilote automatique : hors classement, et absent tant qu'on n'a pas l'or.
-function courses(circuit, moi, aRevoir, pilote) {
-  if (medaille(circuit, moi?.temps)?.id !== 'or') {
+function courses(circuit, moi, aRevoir, pilote, libre) {
+  if (!libre && medaille(circuit, moi?.temps)?.id !== 'or') {
     return `<p class="revoir">${insigne(null)}<span>Gagne l'or, ${circuit.medailles.or} s, pour débloquer le pilote automatique${aRevoir ? ` et revoir la course de ${echapper(aRevoir.pseudo)}` : ''}</span></p>`;
   }
   const meilleur = aRevoir ? `<button class="revoir" data-action="revoir">▶ Revoir la course de ${echapper(aRevoir.pseudo)} (${formaterTemps(aRevoir.temps, 3)})</button>` : '';
