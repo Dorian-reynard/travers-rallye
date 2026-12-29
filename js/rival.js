@@ -1,9 +1,10 @@
 // Le joueur à battre : celui qui est juste devant toi au classement du circuit. Son parcours sert de fantôme.
 import { compte } from './compte.js';
-import { demander } from './serveur.js';
+import { demander, lireParcoursPilote } from './serveur.js';
 import { lireLocal } from './records.js';
 import { CIRCUITS } from './donnees/circuits.js';
 
+export const NOM_PILOTE = 'Pilote auto';
 const FRAICHEUR = 30000;   // millisecondes : ensuite on redemande qui est devant, sans faire attendre
 const PATIENCE = 1500;     // au-delà, la course part sans rival
 
@@ -23,6 +24,19 @@ export async function trouverRival(circuit) {
     return demande.rival;
   }
   return connu.rival;
+}
+
+// Le pilote automatique, pour s'entraîner contre lui. null si on n'a pas l'or ici, ou sans réponse du serveur.
+const pilotes = new Map(); // sa course ne change jamais : une seule demande par circuit
+
+export async function trouverPilote(circuit) {
+  if (!compte.pilotes[circuit.id]) return null;
+  if (!pilotes.has(circuit.id)) {
+    try {
+      pilotes.set(circuit.id, { ...await lireParcoursPilote(circuit), pseudo: NOM_PILOTE });
+    } catch (erreur) { console.warn('Pilote automatique absent :', erreur.message); }
+  }
+  return pilotes.get(circuit.id) ?? null;
 }
 
 // Envoie le parcours d'un temps qui vient d'être publié. Sans lui, le temps compte quand même.

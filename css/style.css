@@ -382,6 +382,28 @@ button.revoir { background: #fff1; border: 2px solid var(--jaune); border-radius
 button.revoir:is(:hover, :focus-visible) { background: #fff3; outline: none; }
 .revoir .insigne { width: 22px; height: 22px; }
 
+/* Le pilote automatique, débloqué par l'or : en bleu, comme les fantômes */
+.pilote-auto { display: flex; align-items: center; gap: 12px; margin-top: 10px; padding: 8px 12px; background: #14101fcc; border: 2px solid #7fd8ff66; border-radius: 14px; }
+.pilote-auto img { width: 58px; height: 34px; object-fit: contain; }
+.pilote-auto span { flex: 1; min-width: 0; }
+.pilote-auto b { color: #7fd8ff; }
+.pilote-auto small { display: block; margin-top: 2px; font-size: 13px; opacity: .85; }
+.pilote-auto .action { flex: none; margin: 0; padding: 8px 16px; font-size: 15px; }
+.fantomes { display: flex; align-items: center; gap: 4px; padding: 4px; font: 600 14px system-ui; background: #14101fdd; border-radius: 12px; }
+.fantomes span { padding: 0 8px; opacity: .8; }
+.fantomes button { padding: 7px 14px; font: inherit; color: #fff; background: none; border: 0; border-radius: 9px; cursor: pointer; }
+.fantomes button:hover { background: #fff2; }
+.fantomes button:focus-visible { outline: 2px solid var(--jaune); }
+.fantomes button[aria-pressed=true] { color: var(--encre); background: #7fd8ff; }
+@media (max-width: 760px) {
+  .pilote-auto { flex-wrap: wrap; }
+  .pilote-auto span { flex-basis: calc(100% - 80px); }
+  .pilote-auto .action { flex: 1; width: auto; }
+  .fantomes { font-size: 13px; }
+  .fantomes span { display: none; }
+}
+@media (max-height: 500px) { .fantomes button { padding: 3px 12px; } }
+
 /* Rediffusion : la course se voit derrière */
 #ecran.rediffusion { background: none; }
 .rediffusion .contenu { margin-bottom: 0; }

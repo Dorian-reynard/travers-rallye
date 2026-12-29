@@ -8,15 +8,16 @@ import { creerCourse } from './course.js';
 import { creerRediffusion } from './rediffusion.js';
 import { equiper, reglerPour } from './physique.js';
 import { lireRecord } from './records.js';
-import { trouverRival } from './rival.js';
+import { trouverRival, trouverPilote } from './rival.js';
 import { relacherTout } from './commandes.js';
 
 export const jeu = {
   voiture: VOITURES[0],
   circuit: CIRCUITS[0],
   runes: lireRunes(), // une par emplacement au plus
+  contrePilote: false, // le fantôme est le pilote automatique, là où on a l'or
   course: null,
-  depart: null, // { circuit, voiture, runes } de la course en cours : les choix du menu peuvent changer après
+  depart: null, // { circuit, voiture, runes, contrePilote } de la course en cours : les choix du menu peuvent changer après
   rediffusion: null, // la course d'un autre, regardée depuis le classement
   enPause: true,
 };
@@ -27,11 +28,12 @@ let demande = 0;
 // (Re)commence une course avec la voiture et le circuit choisis.
 // Renvoie false si une autre course a été demandée pendant le chargement.
 export async function preparerCourse(circuit = jeu.circuit) {
-  const numero = ++demande, { voiture, runes } = jeu;
-  // Le fantôme est le joueur juste devant, ou ton record si personne n'est plus rapide.
+  const numero = ++demande, { voiture, runes, contrePilote } = jeu;
+  // Le fantôme est le pilote automatique si on l'a choisi. Sinon, c'est le joueur juste devant, ou ton record si personne n'est plus rapide.
   // Il roule avec la voiture et les runes qui ont fait son temps.
-  const record = lireRecord(circuit), devant = await trouverRival(circuit);
-  const rival = devant && !(record?.temps <= devant.temps) ? devant : null, adversaire = rival ?? record;
+  const record = lireRecord(circuit), pilote = contrePilote ? await trouverPilote(circuit) : null;
+  const devant = pilote ? null : await trouverRival(circuit);
+  const rival = pilote ?? (devant && !(record?.temps <= devant.temps) ? devant : null), adversaire = rival ?? record;
   const voitureFantome = VOITURES.find(v => v.id === adversaire?.voiture) || voiture;
   const [nouveau, joueur, fantome] = await Promise.all([
     monde?.circuit === circuit ? monde : chargerMonde(circuit),
@@ -46,7 +48,7 @@ export async function preparerCourse(circuit = jeu.circuit) {
   relacherTout();
   jeu.circuit = circuit;
   jeu.course = creerCourse(monde, reglerPour(equiper(voiture, runes), circuit), { joueur, fantome }, runes, rival);
-  jeu.depart = { circuit, voiture, runes };
+  jeu.depart = { circuit, voiture, runes, contrePilote };
   jeu.course.avancer(0); // dessine une première image
   return true;
 }

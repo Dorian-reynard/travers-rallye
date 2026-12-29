@@ -129,6 +129,11 @@ meilleurs joueurs : il faut un raccourci. Relancer `serveur.py` après les avoir
 
 Avec l'or, on peut revoir depuis le classement la course la plus rapide dont le parcours est enregistré.
 
+L'or débloque aussi le pilote automatique : son temps, sa rediffusion et son fantôme, à choisir au garage. Ses courses sont dans
+`pilote.json`, que le navigateur ne peut pas lire : le serveur ne les donne qu'avec l'or, et elles ne comptent pas au classement.
+Elles viennent d'un programme qui essaie des milliers de trajectoires avec la vraie physique du jeu. Après un changement de
+`js/physique.js`, d'une voiture, d'une rune ou d'un circuit, elles ne sont plus à jour : il faut les refaire.
+
 L'écart affiché en course compare le moment où le fantôme est passé au même endroit. Il disparaît si vous prenez deux
 chemins différents, et revient quand ils se rejoignent.
 

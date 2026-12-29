@@ -7,6 +7,7 @@ export const compte = {
   pseudo: '',        // '' : personne
   connecte: false,   // false avec un pseudo : le serveur est injoignable, on joue hors ligne
   scores: {},        // meilleurs temps publiés : id du circuit → { voiture, runes, temps }
+  pilotes: {},       // temps du pilote automatique, seulement sur les circuits où le joueur a l'or
 };
 
 // Retrouve le joueur déjà connecté sur ce navigateur. Échoue si le serveur est injoignable.
@@ -26,11 +27,11 @@ export async function sortir() {
 
 // Sans serveur, les records restent rangés sous le dernier pseudo utilisé
 export function jouerHorsLigne() {
-  Object.assign(compte, { pseudo: dernierPseudo(), connecte: false, scores: {} });
+  Object.assign(compte, { pseudo: dernierPseudo(), connecte: false, scores: {}, pilotes: {} });
 }
 
-function adopter({ pseudo, scores }) {
-  Object.assign(compte, { pseudo: pseudo ?? '', connecte: !!pseudo, scores });
+function adopter({ pseudo, scores, pilotes = {} }) {
+  Object.assign(compte, { pseudo: pseudo ?? '', connecte: !!pseudo, scores, pilotes });
   if (!pseudo) return;
   ecrire('travers:compte', pseudo);
 }
@@ -59,7 +60,10 @@ export async function publierSiMieux(circuit, voiture, runes, temps) {
 async function envoyer(score) {
   const { pseudo } = compte;
   const reponse = await demander('api/scores', score);
-  if (compte.pseudo === pseudo) compte.scores[score.circuit] = reponse.moi;
+  if (compte.pseudo === pseudo) {
+    compte.scores[score.circuit] = reponse.moi;
+    if (reponse.pilote) compte.pilotes[score.circuit] = reponse.pilote.temps; // l'or vient peut-être d'être gagné
+  }
   return reponse;
 }
 

@@ -22,4 +22,5 @@ export async function demander(adresse, donnees) {
 
 export const lireClassement = circuit => demander(`api/classement?circuit=${encodeURIComponent(circuit.id)}`);
 export const lireMeilleurParcours = circuit => demander(`api/meilleur?circuit=${encodeURIComponent(circuit.id)}`);
+export const lireParcoursPilote = circuit => demander(`api/pilote?circuit=${encodeURIComponent(circuit.id)}`);
 export const lireGeneral = () => demander('api/general');

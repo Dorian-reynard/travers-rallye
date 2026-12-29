@@ -9,6 +9,7 @@ import { ecran, afficher, brancher, bouton, echapper, nomCourt } from './ecran.j
 import { ouvrirSession, ecranConnexion } from './connexion.js';
 import { afficherClassement, ecart, place } from './classement.js';
 import { medaille, prochaine, insigne } from '../medailles.js';
+import { trouverPilote, NOM_PILOTE } from '../rival.js';
 import { lireClassement, lireGeneral, lireMeilleurParcours } from '../serveur.js';
 import { exposerVoiture, ecouterRotation } from './garage.js';
 import { fiche } from './fiche.js';
@@ -108,16 +109,31 @@ function voirClassement(circuit) {
 }
 
 const ecranClassement = () => afficherClassement(circuitClasse, {
-  entete: entete('<h2>Classement</h2>'), retour, voir: voirClassement, courir: choisirCircuit, revoir: () => aller(ecranRediffusion),
+  entete: entete('<h2>Classement</h2>'), retour, voir: voirClassement, courir: choisirCircuit,
+  revoir: () => revoir(false), revoirPilote: () => revoir(true), defierPilote,
 });
 
-// La course du meilleur, en boucle, derrière un écran transparent
+let filmDuPilote = false; // la rediffusion montre le pilote automatique, ou le meilleur joueur
+
+function revoir(pilote) {
+  filmDuPilote = pilote;
+  aller(ecranRediffusion);
+}
+
+function defierPilote(circuit) {
+  jeu.contrePilote = true;
+  choisirCircuit(circuit);
+}
+
+// La course du meilleur ou du pilote automatique, en boucle, derrière un écran transparent
 async function ecranRediffusion() {
-  const circuit = circuitClasse, actions = { retour, courir: () => choisirCircuit(circuit) };
+  const circuit = circuitClasse, pilote = filmDuPilote;
+  const actions = { retour, courir: () => pilote ? defierPilote(circuit) : choisirCircuit(circuit) };
   afficher('<p>Chargement…</p>', actions, 'rediffusion', entete(`<h2>${circuit.nom}</h2>`));
   const contenu = ecran.querySelector('.contenu'), chrono = document.createElement('strong');
   try {
-    const film = await lireMeilleurParcours(circuit);
+    const film = pilote ? await trouverPilote(circuit) : await lireMeilleurParcours(circuit);
+    if (!film) throw new Error('Pilote automatique indisponible');
     if (!contenu.isConnected || !await preparerRediffusion(circuit, film, chrono)) return;
     const equipement = [nomCourt(film.voiture), ...RUNES.filter(r => film.runes.includes(r.id)).map(r => r.nom)].join(' · ');
     contenu.innerHTML = `<div class="film"><span><b>${echapper(film.pseudo)}</b><small>${equipement}</small></span></div>${bouton('courir', 'À mon tour', true)}`;
@@ -146,16 +162,30 @@ function ecranGarage() {
     <p class="astuce">★ : voiture avantagée sur ${jeu.circuit.nom}</p>
     ${fiche(jeu.voiture, jeu.runes)}
     <div class="vehicules">${choix}</div>
+    ${choixFantome()}
     <div>${bouton('runes', 'Choisir les runes')}${bouton('partir', 'Partir', true)}</div>`,
   {
     choisir: i => {
       jeu.voiture = VOITURES[i];
       ecranGarage();
-      ecran.querySelector(`[data-numero="${i}"]`).focus();
+      ecran.querySelector(`.vehicule[data-numero="${i}"]`).focus();
+    },
+    fantome: i => {
+      jeu.contrePilote = !!i;
+      ecranGarage();
+      ecran.querySelector(`[data-action=fantome][data-numero="${i}"]`).focus();
     },
     runes: () => aller(ecranRunes), partir, retour, etape,
   }, 'garage', etapes(1));
   exposerVoiture(jeu.voiture, jeu.runes);
+}
+
+// Avec l'or sur ce circuit, on choisit contre qui courir
+function choixFantome() {
+  const temps = compte.pilotes[jeu.circuit.id];
+  if (!temps) return '';
+  return `<div class="fantomes" role="group" aria-label="Fantôme"><span>Fantôme</span>${['Joueur devant', `${NOM_PILOTE} · ${formaterTemps(temps)}`].map((nom, i) => `
+    <button data-action="fantome" data-numero="${i}" aria-pressed="${jeu.contrePilote === !!i}">${nom}</button>`).join('')}</div>`;
 }
 
 // Les runes : une augmentation par emplacement, visible aussitôt sur la voiture.
@@ -191,7 +221,7 @@ function ecranCircuits() {
       ${insigne(medaille(c, record?.temps))}<b>${c.nom}</b>${TYPES[c.type]} · ${particularites}
       <br><span class="favorite">★ ${nomCourt(favorite)}</span>
       <br>Record : ${record ? `${formaterTemps(record.temps)} (${nomCourt(record.voiture)})` : '--'}
-      <br><small>${but ? `${but.nom} : ${c.medailles[but.id]} s` : 'Médaille d\'or gagnée'}</small></button>`;
+      <br><small>${but ? `${but.nom} : ${c.medailles[but.id]} s` : texteOr(c, record.temps)}</small></button>`;
   }).join('');
 
   afficher(`<h2>Choisis ton circuit</h2><div class="grille">${cartes}</div><p class="astuce">★ : la voiture avantagée sur ce circuit</p>`,
@@ -201,15 +231,15 @@ function ecranCircuits() {
 // ---------- Pause et arrivée : un panneau à gauche, la course reste visible à côté ----------
 
 export function ecranPause() {
-  const { temps, ancienTemps, rival } = jeu.course, { voiture, runes } = jeu.depart;
+  const { temps, ancienTemps, rival } = jeu.course, { voiture, runes, contrePilote } = jeu.depart;
   const but = prochaine(jeu.depart.circuit, ancienTemps);
-  const change = voiture !== jeu.voiture || `${runes.map(r => r.id).sort()}` !== `${jeu.runes.map(r => r.id).sort()}`;
+  const change = voiture !== jeu.voiture || contrePilote !== jeu.contrePilote || `${runes.map(r => r.id).sort()}` !== `${jeu.runes.map(r => r.id).sort()}`;
   const ligne = (nom, valeur) => `<div><dt>${nom}</dt><dd>${valeur}</dd></div>`;
   ecranCourse(`<h2>Pause</h2>
     <dl class="temps">${ligne('Chrono', formaterTemps(temps))}${ligne('Ton record', formaterTemps(ancienTemps))}
       ${but ? ligne(`${but.titre}`, `${jeu.depart.circuit.medailles[but.id]} s`) : ''}
       ${rival ? ligne(echapper(rival.pseudo), formaterTemps(rival.temps)) : ''}</dl>
-    ${change ? '<p class="change">Ta nouvelle voiture ou tes nouvelles runes serviront en recommençant.</p>' : ''}`,
+    ${change ? '<p class="change">Tes nouveaux choix serviront en recommençant.</p>' : ''}`,
   `${boutonTouche('reprendre', 'Reprendre', 'Échap', true)}${boutonTouche('recommencer', 'Recommencer', 'R')}`);
 }
 
@@ -251,6 +281,8 @@ export async function ecranResultats() {
     // La publication est partie dès la ligne d'arrivée ; elle vaut null si le temps publié était déjà meilleur
     const publie = await course.publication, { moi, devant } = publie ?? await lireClassement(circuit);
     if (!moi) return;
+    const suite = ecran.querySelector('.palier small'); // l'or gagné à l'instant débloque le pilote automatique
+    if (publie && suite && !prochaine(circuit, moi.temps)) suite.textContent = texteOr(circuit, moi.temps);
     const gagnees = publie?.rangAvant ? publie.rangAvant - moi.rang : 0;
     verdict.innerHTML = `<b class="medaille m${moi.rang}">${moi.rang}</b><span>
       ${publie ? `Temps publié : tu es ${place(moi.rang)} sur ${moi.total}` : `Tu restes ${place(moi.rang)} sur ${moi.total}`}
@@ -262,11 +294,18 @@ export async function ecranResultats() {
   }
 }
 
+// Après l'or, il reste le pilote automatique à battre
+function texteOr(circuit, temps) {
+  const pilote = compte.pilotes[circuit.id];
+  if (!pilote) return 'Médaille d\'or gagnée';
+  return temps < pilote ? `${NOM_PILOTE} battu ! (${formaterTemps(pilote)})` : `${NOM_PILOTE} : ${formaterTemps(pilote)}`;
+}
+
 // La médaille gagnée ou déjà obtenue, et la suivante
 function palier(circuit, temps, ancienTemps) {
   const mieux = Math.min(temps, ancienTemps ?? Infinity), obtenue = medaille(circuit, mieux), but = prochaine(circuit, mieux);
   const nouvelle = obtenue !== medaille(circuit, ancienTemps);
-  const suite = !but ? 'Tu peux revoir la course du meilleur dans le classement'
+  const suite = !but ? texteOr(circuit, mieux)
     : `${but.nom} : ${circuit.medailles[but.id]} s${but.id === 'or' ? '. Impossible en suivant toute la route…' : ''}`;
   return `<div class="palier${nouvelle ? ' nouvelle' : ''}">${insigne(obtenue)}<span>${obtenue ? obtenue.titre + (nouvelle ? ' !' : '') : 'Pas encore de médaille'}<small>${suite}</small></span></div>`;
 }

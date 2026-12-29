@@ -13,7 +13,8 @@ export const place = rang => rang === 1 ? '1<sup>er</sup>' : `${rang}<sup>e</sup
 const pluriel = (nombre, mot) => `${nombre} ${mot}${nombre > 1 ? 's' : ''}`;
 const estMoi = ligne => compte.connecte && ligne.pseudo === compte.pseudo;
 
-// circuit : null pour le classement général. « suite » : { entete, retour(), voir(circuit), courir(circuit), revoir(circuit) }
+// circuit : null pour le classement général. « suite » : { entete, retour(), voir(circuit), courir(circuit), revoir(circuit),
+//            revoirPilote(circuit), defierPilote(circuit) }
 export async function afficherClassement(circuit, suite) {
   const onglet = (c, i) => `<button class="onglet" data-action="choisir" data-numero="${i}" aria-pressed="${c === circuit}">
     <span>${c ? c.nom : 'Général'}</span><b data-rang="${c ? c.id : 'general'}"></b></button>`;
@@ -30,7 +31,8 @@ export async function afficherClassement(circuit, suite) {
     const onglets = ecran.querySelector('.onglets'), choisi = onglets.querySelector('[aria-pressed=true]');
     onglets.scrollLeft = choisi.offsetLeft - (onglets.clientWidth - choisi.offsetWidth) / 2; // sur téléphone
     zone.innerHTML = circuit ? tableauCircuit(circuit, scores) : tableauGeneral(general);
-    brancher(zone, { courir: i => suite.courir(CIRCUITS[i]), revoir: () => suite.revoir(circuit) });
+    brancher(zone, { courir: i => suite.courir(CIRCUITS[i]), revoir: () => suite.revoir(circuit),
+      revoirPilote: () => suite.revoirPilote(circuit), defierPilote: () => suite.defierPilote(circuit) });
   } catch (erreur) {
     zone.innerHTML = `<p>${echapper(erreur.message)}</p>`;
   }
@@ -48,7 +50,7 @@ function noterRangs({ moi, mesRangs }) {
 
 // ---------- Un circuit ----------
 
-function tableauCircuit(circuit, { scores, moi, devant, aRevoir }) {
+function tableauCircuit(circuit, { scores, moi, devant, aRevoir, pilote }) {
   const premier = scores[0]?.temps;
   const ligne = s => ({
     ...s, image: miniature(s.voiture), valeur: formaterTemps(s.temps, 3),
@@ -56,15 +58,21 @@ function tableauCircuit(circuit, { scores, moi, devant, aRevoir }) {
     ecart: s.temps > premier ? `+${ecart(s.temps - premier)}` : '',
     part: premier / s.temps,
   });
-  return cibleCircuit(scores, moi, devant) + revoir(circuit, moi, aRevoir) + podium(scores.slice(0, 3).map(ligne)) + liste(scores.map(ligne), moi && ligne(moi));
+  return cibleCircuit(scores, moi, devant) + courses(circuit, moi, aRevoir, pilote) + podium(scores.slice(0, 3).map(ligne)) + liste(scores.map(ligne), moi && ligne(moi));
 }
 
-// La course du meilleur montre ses raccourcis : il faut d'abord l'or (le serveur le vérifie aussi)
-function revoir(circuit, moi, aRevoir) {
-  if (!aRevoir) return '';
-  const course = `la course de ${echapper(aRevoir.pseudo)} (${formaterTemps(aRevoir.temps, 3)})`;
-  return medaille(circuit, moi?.temps)?.id === 'or' ? `<button class="revoir" data-action="revoir">▶ Revoir ${course}</button>`
-    : `<p class="revoir">${insigne(null)}<span>Gagne l'or, ${circuit.medailles.or} s, pour revoir ${course}</span></p>`;
+// Les courses à revoir montrent des raccourcis : il faut d'abord l'or (le serveur le vérifie aussi).
+// « pilote » est le pilote automatique : hors classement, et absent tant qu'on n'a pas l'or.
+function courses(circuit, moi, aRevoir, pilote) {
+  if (medaille(circuit, moi?.temps)?.id !== 'or') {
+    return `<p class="revoir">${insigne(null)}<span>Gagne l'or, ${circuit.medailles.or} s, pour débloquer le pilote automatique${aRevoir ? ` et revoir la course de ${echapper(aRevoir.pseudo)}` : ''}</span></p>`;
+  }
+  const meilleur = aRevoir ? `<button class="revoir" data-action="revoir">▶ Revoir la course de ${echapper(aRevoir.pseudo)} (${formaterTemps(aRevoir.temps, 3)})</button>` : '';
+  if (!pilote) return meilleur;
+  const ecartPilote = moi.temps - pilote.temps;
+  return `${meilleur}<div class="pilote-auto">${miniature(pilote.voiture)}
+    <span><b>Pilote automatique · ${formaterTemps(pilote.temps, 3)}</b><small>${ecartPilote < 0 ? `Battu de ${ecart(-ecartPilote)} !` : `Il est devant toi de ${ecart(ecartPilote)}.`} Hors classement.</small></span>
+    <button class="action" data-action="revoirPilote">▶ Revoir</button><button class="action" data-action="defierPilote">Le défier</button></div>`;
 }
 
 function cibleCircuit(scores, moi, devant) {

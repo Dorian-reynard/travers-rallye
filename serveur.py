@@ -40,6 +40,8 @@ POINTS = (25, 18, 15, 12, 10, 8, 6, 4, 2)  # classement général ; ensuite 1 po
 
 CIRCUITS = {c['id']: c for c in json.loads((RACINE / 'donnees/circuits.json').read_text('utf-8'))}
 VOITURES = {v['id']: v for v in json.loads((RACINE / 'donnees/voitures.json').read_text('utf-8'))}
+# Le pilote automatique : une course par circuit, montrée seulement à ceux qui ont l'or. Hors classement.
+PILOTE = json.loads((RACINE / 'pilote.json').read_text('utf-8'))
 RUNES = {r['id']: r for r in json.loads((RACINE / 'donnees/runes.json').read_text('utf-8'))}
 
 SCHEMA = """
@@ -226,12 +228,15 @@ def trouver_joueur(base, jeton):
 def profil(base, joueur):
     """Le joueur connecté et ses meilleurs temps, ou un pseudo vide"""
     if not joueur:
-        return {'pseudo': None, 'scores': {}}
+        return {'pseudo': None, 'scores': {}, 'pilotes': {}}
     scores = base.execute(
         """SELECT circuit, voiture, runes, temps,
                   EXISTS (SELECT 1 FROM fantomes f WHERE f.joueur_id = s.joueur_id AND f.circuit = s.circuit) AS fantome
            FROM scores s WHERE joueur_id = ?""", (joueur['id'],))
-    return {'pseudo': joueur['pseudo'], 'scores': {s['circuit']: ligne_score(s) for s in scores}}
+    scores = {s['circuit']: ligne_score(s) for s in scores}
+    # Les temps du pilote automatique, pour les circuits où le joueur a l'or
+    pilotes = {c: PILOTE[c]['temps'] for c, s in scores.items() if c in PILOTE and vaut_l_or(c, s['temps'])}
+    return {'pseudo': joueur['pseudo'], 'scores': scores, 'pilotes': pilotes}
 
 
 # ---------- Classement ----------
@@ -239,6 +244,10 @@ def profil(base, joueur):
 RANGS = """(SELECT scores.*, pseudo, RANK() OVER (PARTITION BY circuit ORDER BY temps) AS rang,
                    COUNT(*) OVER (PARTITION BY circuit) AS total
             FROM scores JOIN joueurs ON joueurs.id = joueur_id)"""
+
+
+def vaut_l_or(circuit, temps):
+    return circuit in CIRCUITS and temps <= CIRCUITS[circuit]['medailles']['or']
 
 
 def ligne_score(ligne):
@@ -253,7 +262,9 @@ def classement(base, circuit, joueur, limite=10):
     devant = moi and base.execute(colonnes + ' WHERE circuit = ? AND temps < ? ORDER BY temps DESC, date LIMIT 1',
                                   (circuit, moi['temps'])).fetchone()
     a_revoir = meilleur_parcours(base, circuit)
+    pilote = PILOTE.get(circuit) if moi and vaut_l_or(circuit, moi['temps']) else None
     return {'scores': scores, 'moi': moi and ligne_score(moi), 'devant': devant and ligne_score(devant),
+            'pilote': pilote and {c: pilote[c] for c in ('voiture', 'runes', 'temps')},
             'aRevoir': a_revoir and {'pseudo': a_revoir['pseudo'], 'temps': a_revoir['temps']}}
 
 
@@ -371,17 +382,30 @@ def meilleur_parcours(base, circuit):
            WHERE scores.circuit = ? ORDER BY temps, date LIMIT 1""", (circuit,)).fetchone()
 
 
-def revoir(base, circuit, joueur):
-    """Le parcours du meilleur, réservé à ceux qui ont l'or : il montre ses raccourcis"""
+def exiger_l_or(base, circuit, joueur):
+    """Les courses à revoir montrent des raccourcis : il faut d'abord en avoir trouvé un"""
     if not joueur:
         raise Refus('Connecte-toi pour revoir cette course', 401)
     score = base.execute('SELECT temps FROM scores WHERE joueur_id = ? AND circuit = ?', (joueur['id'], circuit)).fetchone()
-    if not score or score['temps'] > CIRCUITS[circuit]['medailles']['or']:
+    if not score or not vaut_l_or(circuit, score['temps']):
         raise Refus('Il faut la médaille d\'or pour revoir cette course')
+
+
+def revoir(base, circuit, joueur):
+    """Le parcours du meilleur"""
+    exiger_l_or(base, circuit, joueur)
     ligne = meilleur_parcours(base, circuit)
     if not ligne:
         raise Refus('Aucune course à revoir ici')
     return {**ligne_score(ligne), 'parcours': json.loads(ligne['parcours'])}
+
+
+def pilote(base, circuit, joueur):
+    """Le parcours du pilote automatique"""
+    exiger_l_or(base, circuit, joueur)
+    if circuit not in PILOTE:
+        raise Refus('Le pilote automatique n\'a pas couru ici')
+    return PILOTE[circuit]
 
 
 class Serveur(SimpleHTTPRequestHandler):
@@ -425,7 +449,7 @@ class Serveur(SimpleHTTPRequestHandler):
             return self.api(profil)
         if adresse.path == '/api/general':
             return self.api(general)
-        lire = {'/api/classement': classement, '/api/fantome': rival, '/api/meilleur': revoir}.get(adresse.path)
+        lire = {'/api/classement': classement, '/api/fantome': rival, '/api/meilleur': revoir, '/api/pilote': pilote}.get(adresse.path)
         if lire:
             circuit = parse_qs(adresse.query).get('circuit', [''])[0]
             if circuit not in CIRCUITS:
