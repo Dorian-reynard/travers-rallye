@@ -15,6 +15,7 @@ export const jeu = {
   circuit: CIRCUITS[0],
   runes: lireRunes(), // une par emplacement au plus
   course: null,
+  depart: null, // { circuit, voiture, runes } de la course en cours : les choix du menu peuvent changer après
   enPause: true,
 };
 
@@ -43,6 +44,7 @@ export async function preparerCourse(circuit = jeu.circuit) {
   relacherTout();
   jeu.circuit = circuit;
   jeu.course = creerCourse(monde, reglerPour(equiper(voiture, runes), circuit), { joueur, fantome }, runes, rival);
+  jeu.depart = { circuit, voiture, runes };
   jeu.course.avancer(0); // dessine une première image
   return true;
 }

@@ -289,6 +289,19 @@ class Circuit:
                 k = (i - 1) * n
                 F += [(k + j, k + j + 1, k + n + j + 1, k + n + j) for j in range(n - 1)]
                 C += bandes
+        # Bouts de la route : la coupe tourne autour du premier et du dernier point, comme le sol du jeu
+        for i, sens in ((0, -1), (t.nb - 1, 1)):
+            ux, uz = t.direction(i)
+            demi = [(0, 0, None)] + coupe[5:]
+            k0, m, pas_angle = len(S), len(demi), 16
+            for a in range(pas_angle + 1):
+                an = math.pi * (a / pas_angle - .5)
+                dx, dz = sens * ux * math.cos(an) - uz * math.sin(an), sens * uz * math.cos(an) + ux * math.sin(an)
+                S += [((t.x[i] + dx * o) / 10, -(t.z[i] + dz * o) / 10, (t.h[i] + .5 + h) / 10) for o, h, _ in demi]
+                if a:
+                    k = k0 + (a - 1) * m
+                    F += [(k + j, k + j + 1, k + m + j + 1, k + m + j) for j in range(m - 1)]
+                    C += bandes[4:]
         # Cailloux carrés, posés sur la piste comme dans la texture d'origine
         for i in range(2, t.nb - 3):
             for _ in range(4):
@@ -399,6 +412,12 @@ class Circuit:
                 x, y, z = t.bord(k, cote)
                 ux, uz = t.direction(k)
                 self.poser('Borne', borne['rouge' if k % 4 else 'blanche'], x, y - 3, z, -math.atan2(uz, ux))
+        for i, sens in ((0, -1), (t.nb - 1, 1)):                # et autour des deux bouts de la route
+            ux, uz = t.direction(i)
+            for k in range(7):
+                an = math.pi * ((k + .5) / 7 - .5)
+                dx, dz = sens * ux * math.cos(an) - uz * math.sin(an), sens * uz * math.cos(an) + ux * math.sin(an)
+                self.poser('Borne', borne['blanche' if k % 2 else 'rouge'], t.x[i] + dx * 96, t.h[i] - 2.5, t.z[i] + dz * 96, -math.atan2(dx, -dz))
 
     # ---------- Ponts, tunnels, portiques ----------
     def zones(self, cle):

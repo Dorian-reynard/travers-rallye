@@ -32,8 +32,8 @@ export function dessinerGarage(dt) {
   camera.fov = vue.clientWidth < vue.clientHeight ? 56 : 34; // plus large sur un téléphone tenu droit
   camera.position.set(0, 52, 128);
   camera.lookAt(0, -9, 0);
-  // Sur un grand écran, la fiche est à gauche : on décale la voiture pour la centrer dans la place qui reste
-  const { clientWidth: largeur, clientHeight: hauteur } = vue, fiche = document.querySelector('.garage .fiche');
+  // Sur un grand écran, la fiche ou le menu principal est à gauche : on décale la voiture pour la centrer dans la place qui reste
+  const { clientWidth: largeur, clientHeight: hauteur } = vue, fiche = document.querySelector('.garage :is(.fiche, .panneau)');
   const decalage = largeur > 700 && fiche ? fiche.offsetWidth / 2 : 0; // 0 aussi quand la fiche est cachée
   camera.setViewOffset(largeur, hauteur, -decalage, 0, largeur, hauteur);
   if (dernierX === null) angle += dt * .4;

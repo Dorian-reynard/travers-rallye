@@ -91,6 +91,8 @@ export function creerFlou(rendu) {
   const image = rendu.capabilities.isWebGL2
     ? new THREE.WebGLMultisampleRenderTarget(2, 2)
     : new THREE.WebGLRenderTarget(2, 2);
+  // Profondeur sur 24 bits au lieu de 16 : sinon les montagnes au loin se mélangent et clignotent
+  if (rendu.capabilities.isWebGL2) image.depthTexture = new THREE.DepthTexture(2, 2, THREE.UnsignedIntType);
   const matiere = new THREE.ShaderMaterial({
     uniforms: { map: { value: image.texture }, k: { value: 0 } },
     depthTest: false,
@@ -125,6 +127,6 @@ export function creerFlou(rendu) {
       rendu.setRenderTarget(null);
       rendu.render(scene, camera);
     },
-    liberer() { image.dispose(); plan.geometry.dispose(); matiere.dispose(); },
+    liberer() { image.depthTexture?.dispose(); image.dispose(); plan.geometry.dispose(); matiere.dispose(); },
   };
 }

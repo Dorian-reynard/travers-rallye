@@ -139,6 +139,7 @@ export function creerCourse(monde, voiture, modeles, runes, rival) {
   }
 
   return {
+    rival,
     runes, etat, monde, // utiles pour tester depuis la console
     get temps() { return temps; },
     get ancienTemps() { return ancienRecord?.temps; },

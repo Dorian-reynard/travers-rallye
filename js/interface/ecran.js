@@ -6,13 +6,13 @@ import { relacherTout } from '../commandes.js';
 export const ecran = document.getElementById('ecran');
 
 // Affiche un écran. « actions » associe chaque data-action à une fonction,
-// qui reçoit le numéro data-numero du bouton s'il en a un.
-export function afficher(html, actions, classe = '') {
+// qui reçoit le numéro data-numero du bouton s'il en a un. « entete » reste en haut, hors du contenu.
+export function afficher(html, actions, classe = '', entete = '') {
   jeu.enPause = true;
   relacherTout();
   ecran.hidden = false;
   ecran.className = classe;
-  ecran.innerHTML = `<div class="contenu">${html}</div>`;
+  ecran.innerHTML = `${entete}<div class="contenu">${html}</div>`;
   brancher(ecran, actions);
 }
 

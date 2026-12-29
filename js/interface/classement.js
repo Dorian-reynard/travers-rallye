@@ -4,7 +4,7 @@ import { trouverRunes } from '../donnees/runes.js';
 import { formaterTemps } from '../records.js';
 import { lireClassement, lireGeneral } from '../serveur.js';
 import { compte } from '../compte.js';
-import { ecran, afficher, brancher, bouton, echapper, nomCourt } from './ecran.js';
+import { ecran, afficher, brancher, echapper, nomCourt } from './ecran.js';
 import { miniature } from './miniatures.js';
 
 export const ecart = secondes => `${Math.max(.001, secondes).toFixed(3)} s`;
@@ -12,17 +12,15 @@ export const place = rang => rang === 1 ? '1<sup>er</sup>' : `${rang}<sup>e</sup
 const pluriel = (nombre, mot) => `${nombre} ${mot}${nombre > 1 ? 's' : ''}`;
 const estMoi = ligne => compte.connecte && ligne.pseudo === compte.pseudo;
 
-// circuit : null pour le classement général. « suite » : { lancer(circuit), accueil(), garage() }
-export async function ecranClassement(circuit, suite) {
+// circuit : null pour le classement général. « suite » : { entete, retour(), voir(circuit), courir(circuit) }
+export async function afficherClassement(circuit, suite) {
   const onglet = (c, i) => `<button class="onglet" data-action="choisir" data-numero="${i}" aria-pressed="${c === circuit}">
     <span>${c ? c.nom : 'Général'}</span><b data-rang="${c ? c.id : 'general'}"></b></button>`;
-  afficher(`<h2>Classement</h2>
-    <div class="palmares">
+  afficher(`<div class="palmares">
       <nav class="onglets" aria-label="Circuits">${onglet(null, -1)}${CIRCUITS.map(onglet).join('')}</nav>
       <section class="tableau" aria-live="polite"><p>Chargement…</p></section>
-    </div>
-    ${bouton('accueil', 'Accueil')}${bouton('garage', 'Garage')}`,
-  { choisir: i => ecranClassement(CIRCUITS[i] ?? null, suite), accueil: suite.accueil, garage: suite.garage }, 'classement');
+    </div>`,
+  { choisir: i => suite.voir(CIRCUITS[i] ?? null), retour: suite.retour }, 'classement', suite.entete);
   const zone = ecran.querySelector('.tableau');
   try {
     const [general, scores] = await Promise.all([lireGeneral(), circuit && lireClassement(circuit)]);
@@ -31,7 +29,7 @@ export async function ecranClassement(circuit, suite) {
     const onglets = ecran.querySelector('.onglets'), choisi = onglets.querySelector('[aria-pressed=true]');
     onglets.scrollLeft = choisi.offsetLeft - (onglets.clientWidth - choisi.offsetWidth) / 2; // sur téléphone
     zone.innerHTML = circuit ? tableauCircuit(scores) : tableauGeneral(general);
-    brancher(zone, { attaquer: i => suite.lancer(CIRCUITS[i]) });
+    brancher(zone, { courir: i => suite.courir(CIRCUITS[i]) });
   } catch (erreur) {
     zone.innerHTML = `<p>${echapper(erreur.message)}</p>`;
   }
@@ -61,14 +59,14 @@ function tableauCircuit({ scores, moi, devant }) {
 }
 
 function cibleCircuit(scores, moi, devant) {
-  if (!scores.length) return cible('Aucun temps ici', 'La première place est libre.', 'La prendre');
-  if (!moi) return cible(`${formaterTemps(scores[0].temps, 3)} à battre`, `${echapper(scores[0].pseudo)} est en tête. Tu n'as pas encore de temps ici.`, 'Entrer au classement');
+  if (!scores.length) return cible('Aucun temps ici', 'La première place est libre.', circuitAffiche());
+  if (!moi) return cible(`${formaterTemps(scores[0].temps, 3)} à battre`, `${echapper(scores[0].pseudo)} est en tête. Tu n'as pas encore de temps ici.`, circuitAffiche());
   if (devant) {
     return cible(`${ecart(moi.temps - devant.temps)} à gagner`,
-      `pour passer devant ${echapper(devant.pseudo)} et prendre la ${place(devant.rang).replace('1<sup>er', '1<sup>re')} place.`, 'Attaquer');
+      `pour passer devant ${echapper(devant.pseudo)} et prendre la ${place(devant.rang).replace('1<sup>er', '1<sup>re')} place.`, circuitAffiche());
   }
   const second = scores.find(s => s.temps > moi.temps);
-  return cible('Tu es en tête', second ? `${echapper(second.pseudo)} n'est qu'à ${ecart(second.temps - moi.temps)}.` : 'Personne d\'autre n\'a encore osé.', 'Creuser l\'écart');
+  return cible('Tu es en tête', second ? `${echapper(second.pseudo)} n'est qu'à ${ecart(second.temps - moi.temps)}.` : 'Personne d\'autre n\'a encore osé.', circuitAffiche());
 }
 
 // ---------- Général ----------
@@ -89,18 +87,17 @@ function cibleGeneral(pilotes, moi, devant, mesRangs) {
   const circuit = CIRCUITS.reduce((pire, c) => rang(c) > rang(pire) ? c : pire);
   const conseil = rang(circuit) === 1 ? 'Tu es premier partout : reste à défendre ta place.'
     : rang(circuit) === Infinity ? `Tu n'as pas encore de temps sur ${circuit.nom}.` : `Tu n'es que ${place(rang(circuit))} sur ${circuit.nom}.`;
-  const action = rang(circuit) === 1 ? '' : `Courir : ${circuit.nom}`;
   const titre = !moi ? 'Marque tes premiers points' : !devant ? 'Tu mènes le championnat'
     : devant.points === moi.points ? `À égalité de points avec ${echapper(devant.pseudo)}` : `${pluriel(devant.points - moi.points, 'point')} de retard sur ${echapper(devant.pseudo)}`;
-  return cible(titre, conseil, action, circuit);
+  return cible(titre, conseil, rang(circuit) > 1 && circuit);
 }
 
 // ---------- Morceaux d'écran ----------
 
-function cible(titre, texte, action, circuit) {
-  const numero = CIRCUITS.indexOf(circuit ?? circuitAffiche());
+// Le bouton dit toujours la même chose et mène toujours au garage, avec ce circuit déjà choisi
+function cible(titre, texte, circuit) {
   return `<div class="cible"><div><b>${titre}</b><span>${texte}</span></div>
-    ${action && `<button class="action principale" data-action="attaquer" data-numero="${numero}">${action}</button>`}</div>`;
+    ${circuit ? `<button class="action principale" data-action="courir" data-numero="${CIRCUITS.indexOf(circuit)}">Courir sur ${circuit.nom}</button>` : ''}</div>`;
 }
 
 const circuitAffiche = () => CIRCUITS[ecran.querySelector('.onglet[aria-pressed=true]').dataset.numero];

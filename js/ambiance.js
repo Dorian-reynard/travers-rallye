@@ -65,7 +65,7 @@ export function creerSoleil(scene) {
 }
 
 export function creerCameraPoursuite(angleDepart) {
-  const camera = new THREE.PerspectiveCamera(65, 1, 1, 4000);
+  const camera = new THREE.PerspectiveCamera(65, 1, 5, 8000);
   let angle = angleDepart, elan = 0, secousse = 0, temps = 0; // elan : 0 au repos, 1 en plein turbo
 
   return {

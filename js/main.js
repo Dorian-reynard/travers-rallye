@@ -3,7 +3,7 @@ import { jeu, preparerCourse } from './jeu.js';
 import { preparerMiniatures } from './interface/miniatures.js';
 import { ecouterCommandes } from './commandes.js';
 import { demarrerSons, couperSons } from './sons.js';
-import { ecranAccueil, ecranPause, ecranResultats, auGarage } from './interface/menus.js';
+import { aller, ecranAccueil, ecranPause, ecranResultats, auGarage } from './interface/menus.js';
 import { ouvrirSession } from './interface/connexion.js';
 import { dessinerGarage } from './interface/garage.js';
 
@@ -16,24 +16,25 @@ addEventListener('pointerdown', demarrerSons);
 
 addEventListener('keydown', e => {
   if (jeu.enPause) {
+    if (e.key === 'Escape') document.querySelector('#ecran :is([data-action=reprendre], [data-action=retour])')?.click();
     // R recommence aussi depuis la pause et l'arrivée, sauf si on est en train d'écrire
     if (e.key.toLowerCase() === 'r' && !e.repeat && !e.metaKey && !e.ctrlKey && e.target.tagName !== 'INPUT') {
       document.querySelector('#ecran [data-action=recommencer]')?.click();
     }
     return;
   }
-  if (e.key === 'Escape') ecranPause();
+  if (e.key === 'Escape') aller(ecranPause);
   else if (e.key.toLowerCase() === 'r') preparerCourse();
 });
 
 const boutonMenu = document.getElementById('bouton-menu');
 boutonMenu.addEventListener('click', () => {
   boutonMenu.blur();
-  if (!jeu.enPause) ecranPause();
+  if (!jeu.enPause) aller(ecranPause);
 });
 
 preparerMiniatures().catch(console.error); // charge aussi les voitures, pour le garage
-ouvrirSession(ecranAccueil);
+ouvrirSession(() => aller(ecranAccueil));
 
 let instantPrecedent, depuisArrivee = 0;
 
@@ -49,7 +50,7 @@ function boucle(instant) {
     depuisArrivee = jeu.course.arrivee ? depuisArrivee + dt : 0;
     if (depuisArrivee > ATTENTE_RESULTATS) {
       depuisArrivee = 0;
-      ecranResultats();
+      aller(ecranResultats);
     }
   }
   requestAnimationFrame(boucle);
