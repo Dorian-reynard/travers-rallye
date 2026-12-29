@@ -1,0 +1,198 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<base href="/">
+<title>Travers : la tier list des IA</title>
+<style>
+  :root { --jaune: #ffd23f; --bleu: #2370cd; --fond: #14101f; --panneau: #211a33; }
+  * { box-sizing: border-box; }
+  body { max-width: 1240px; margin: 0 auto; padding: 0 20px 40px; background: var(--fond); color: #fff; font: 15px/1.45 system-ui, sans-serif; }
+  header { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; padding: 16px 0 10px; }
+  h1 { flex: 1; min-width: 220px; margin: 0; font-size: 26px; font-style: italic; font-weight: 900; }
+  h2 { margin: 34px 0 4px; font-size: 20px; }
+  h3 { margin: 18px 0 8px; font-size: 15px; }
+  p { margin: 0 0 12px; max-width: 75ch; }
+  .aide { opacity: .8; }
+  a.bouton, select { padding: 8px 16px; font: 600 14px system-ui; color: #fff; background: #37304a; border: 0; border-radius: 10px; text-decoration: none; }
+  a.bouton:hover, select:hover { background: #4a4163; }
+  :focus-visible { outline: 2px solid var(--jaune); outline-offset: 2px; }
+  .chiffres { display: flex; flex-wrap: wrap; gap: 10px; margin: 6px 0 0; }
+  .chiffres div { flex: 1 1 150px; padding: 12px 16px; background: var(--panneau); border-radius: 12px; }
+  .chiffres dt { font-size: 13px; opacity: .8; }
+  .chiffres dd { margin: 0; font-size: 24px; font-weight: 800; }
+  .tier { display: grid; grid-template-columns: 54px 1fr; margin-bottom: 6px; background: var(--panneau); border-radius: 12px; overflow: hidden; min-height: 60px; }
+  .tier > b { display: grid; place-items: center; font-size: 26px; font-weight: 900; font-style: italic; color: #222; background: color-mix(in oklab, var(--jaune) var(--force), #6a6280); }
+  .tier > div { display: flex; flex-wrap: wrap; gap: 8px; padding: 8px; align-items: center; }
+  .carte { display: flex; align-items: center; gap: 10px; padding: 5px 14px 5px 8px; background: #37304a; border-radius: 9px; }
+  .carte span { line-height: 1.25; }
+  .carte b, .carte small { display: block; }
+  .carte small { opacity: .8; font-variant-numeric: tabular-nums; }
+  img { width: 62px; height: 36px; object-fit: contain; }
+  .rune img { width: 34px; height: 34px; }
+  .vide { opacity: .55; font-size: 14px; padding-left: 6px; }
+  .emplacements { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0 18px; }
+  .barre { display: grid; grid-template-columns: 34px 1fr auto; gap: 0 10px; align-items: center; padding: 7px 0; }
+  .barre img { grid-row: span 2; width: 34px; height: 34px; }
+  .barre strong { font-variant-numeric: tabular-nums; }
+  .barre i { grid-column: 2 / 4; height: 8px; border-radius: 0 4px 4px 0; background: linear-gradient(90deg, #338ced calc(var(--valeur) * 1%), #ffffff14 0); }
+  .defile { overflow-x: auto; background: var(--panneau); border-radius: 12px; padding: 10px; }
+  table { width: 100%; border-collapse: separate; border-spacing: 2px; font-variant-numeric: tabular-nums; }
+  th { padding: 6px 8px; font-size: 13px; text-align: left; font-weight: 600; white-space: nowrap; }
+  td { padding: 7px 8px; white-space: nowrap; }
+  .nombre { text-align: right; }
+  .chaleur td { text-align: center; border-radius: 5px; background: color-mix(in oklab, var(--bleu) var(--force), #2a2240); }
+  .chaleur .premier { font-weight: 800; box-shadow: inset 0 0 0 2px var(--jaune); }
+  .builds td { border-bottom: 1px solid #ffffff14; }
+  .builds img { width: 48px; height: 28px; vertical-align: middle; margin-right: 6px; }
+  @media (max-width: 760px) { .emplacements { grid-template-columns: minmax(0, 1fr); } .tier { grid-template-columns: 42px 1fr; } }
+</style>
+</head>
+<body>
+<header>
+  <h1>La tier list des IA</h1>
+  <label>Circuit <select id="circuit"></select></label>
+  <a class="bouton" href="/ia">Les voir évoluer</a>
+</header>
+<dl class="chiffres" id="chiffres"></dl>
+<main id="contenu"><p>Chargement…</p></main>
+<script src="vendor/three.min.js"></script>
+<script type="module">
+import { VOITURES } from '/js/donnees/voitures.js';
+import { CIRCUITS } from '/js/donnees/circuits.js';
+import { RUNES, EMPLACEMENTS } from '/js/donnees/runes.js';
+import { miniature, preparerMiniatures } from '/js/interface/miniatures.js';
+
+const TIERS = [['S', 95], ['A', 85], ['B', 75], ['C', 60], ['D', 0]]; // note minimum, le meilleur de sa catégorie valant 100
+const NB_BUILDS = 15, FRAICHEUR = 15000;
+const $ = id => document.getElementById(id);
+const nomVoiture = id => VOITURES.find(v => v.id === id).nom.split(' ')[0];
+const nomRune = id => RUNES.find(r => r.id === id).nom;
+const nombre = n => n.toLocaleString('fr'), secondes = t => t.toFixed(2).replace('.', ',');
+const moyenne = liste => liste.reduce((a, b) => a + b, 0) / liste.length;
+
+let donnees = null;
+$('circuit').innerHTML = `<option value="">Tous les circuits</option>${CIRCUITS.map(c => `<option value="${c.id}">${c.nom}</option>`).join('')}`;
+$('circuit').onchange = () => { location.hash = $('circuit').value; afficher(); };
+$('circuit').value = CIRCUITS.some(c => c.id === location.hash.slice(1)) ? location.hash.slice(1) : '';
+
+// ---------- Les notes ----------
+
+// Le temps d'une voiture ou d'une rune sur un circuit : la moyenne de ses 3 meilleures lignées.
+// S'il en manque, elles comptent comme deux fois plus lentes que le record.
+function tempsMoyen(sorte, circuit, id) {
+  const temps = donnees.circuits[circuit][sorte][id]?.temps ?? [], record = donnees.meilleurs[circuit]?.temps;
+  return record && temps.length ? moyenne([0, 1, 2].map(i => temps[i] ?? Math.max(temps[0], record * 2))) : null;
+}
+
+// Note sur 100 : à quel point on approche du plus rapide de la catégorie, en moyenne sur les circuits
+function noter(sorte, ids, circuits) {
+  const parCircuit = circuits.map(c => {
+    const temps = ids.map(id => tempsMoyen(sorte, c, id)), mini = Math.min(...temps.filter(Boolean));
+    return temps.map(t => t ? 100 * mini / t : 0);
+  });
+  const bruts = ids.map((_, i) => moyenne(parCircuit.map(notes => notes[i]))), maxi = Math.max(...bruts) || 1;
+  return ids.map((id, i) => ({
+    id, note: 100 * bruts[i] / maxi, marge: 100 * marge(parCircuit.map(notes => notes[i])) / maxi,
+  })).sort((a, b) => b.note - a.note);
+}
+
+// De combien la note pourrait bouger avec 12 autres circuits du même genre (à 95 %). null pour un seul circuit.
+function marge(notes) {
+  if (notes.length < 2) return null;
+  const m = moyenne(notes), variance = notes.reduce((s, n) => s + (n - m) ** 2, 0) / (notes.length - 1);
+  return 2 * Math.sqrt(variance / notes.length);
+}
+
+const courses = (sorte, id, circuits) => circuits.reduce((n, c) => n + (donnees.circuits[c][sorte][id]?.courses ?? 0), 0);
+
+// Un build est trop rare pour 3 lignées : on prend son meilleur temps, et 0 s'il n'est jamais arrivé sur un circuit
+function noterBuilds(circuits) {
+  const ids = new Set(circuits.flatMap(c => Object.keys(donnees.circuits[c].builds)));
+  const builds = [...ids].map(id => {
+    const notes = circuits.map(c => {
+      const t = donnees.circuits[c].builds[id]?.temps[0];
+      return t ? 100 * Math.min(1, donnees.meilleurs[c].temps / t) : 0;
+    });
+    return { id, brut: moyenne(notes), arrivees: notes.filter(Boolean).length, records: circuits.filter(c => donnees.circuits[c].builds[id]?.temps[0] <= donnees.meilleurs[c]?.temps + .001).length, courses: courses('builds', id, circuits) };
+  }).sort((a, b) => b.brut - a.brut);
+  return builds.map(b => ({ ...b, note: 100 * b.brut / (builds[0].brut || 1) }));
+}
+
+// ---------- L'affichage ----------
+
+const rang = note => TIERS.find(([, minimum]) => note >= minimum)[0];
+
+function tierlist(notes, carte) {
+  return TIERS.map(([lettre], i) => {
+    const ici = notes.filter(n => rang(n.note) === lettre);
+    return `<div class="tier" style="--force:${100 - i * 25}%"><b>${lettre}</b><div>${ici.map(carte).join('') || '<span class="vide">Personne</span>'}</div></div>`;
+  }).join('');
+}
+
+const points = ({ note, marge }) => `${Math.round(note)}${marge ? ` ± ${Math.round(marge)}` : ''}`;
+
+function afficher() {
+  const choix = $('circuit').value, circuits = choix ? [choix] : CIRCUITS.map(c => c.id);
+  const total = circuits.reduce((n, c) => n + Object.values(donnees.circuits[c].voitures).reduce((m, v) => m + v.courses, 0), 0);
+  const arrivees = circuits.reduce((n, c) => n + Object.values(donnees.circuits[c].voitures).reduce((m, v) => m + v.arrivees, 0), 0);
+  const essayes = new Set(circuits.flatMap(c => Object.keys(donnees.circuits[c].builds))).size;
+  $('chiffres').innerHTML = [['Courses comptées', nombre(total)], ['Arrivées au bout', total ? `${Math.round(100 * arrivees / total)} %` : '--'],
+    ['Builds essayés', `${essayes} sur ${VOITURES.length * Object.keys(EMPLACEMENTS).reduce((n, e) => n * RUNES.filter(r => r.emplacement === e).length, 1)}`],
+    ['Générations, en tout', nombre(donnees.generations)]].map(([nom, valeur]) => `<div><dt>${nom}</dt><dd>${valeur}</dd></div>`).join('');
+
+  const voitures = noter('voitures', VOITURES.map(v => v.id), circuits), builds = noterBuilds(circuits);
+  const nomBuild = id => { const [v, runes] = id.split('|'); return [nomVoiture(v), runes.split('+').map(nomRune).join(' · ')]; };
+
+  $('contenu').innerHTML = `
+    <h2>Voitures</h2>
+    <p class="aide">La note dit à quel point la voiture approche de la plus rapide${choix ? '' : ', en moyenne sur les 12 circuits'}. Elle vient de ses trois meilleures lignées d'IA.${choix ? ' Sur un seul circuit, la chance compte beaucoup.' : ' Si deux marges (±) se recouvrent, l\'ordre peut encore changer.'}</p>
+    ${tierlist(voitures, v => `<div class="carte">${miniature(v.id)}<span><b>${nomVoiture(v.id)}</b><small>${points(v)}</small></span></div>`)}
+
+    <h2>Runes</h2>
+    <p class="aide">Chaque rune est comparée à celles du même emplacement, puisqu'on n'en prend qu'une par emplacement.</p>
+    <div class="emplacements">${Object.entries(EMPLACEMENTS).map(([emplacement, nom]) => `<div><h3>${nom}</h3>
+      ${noter('runes', RUNES.filter(r => r.emplacement === emplacement).map(r => r.id), circuits).map(r => `
+      <div class="barre">${miniature(r.id)}<span><b>${rang(r.note)}</b> · ${nomRune(r.id)}</span><strong>${points(r)}</strong><i style="--valeur:${r.note}"></i></div>`).join('')}</div>`).join('')}</div>
+
+    <h2>Builds</h2>
+    <p class="aide">Les ${NB_BUILDS} meilleurs. Un build qui n'est jamais arrivé au bout d'un circuit y prend zéro : ce tableau récompense les builds bons partout. Chaque build a peu de courses : cet ordre est bien moins sûr que celui des runes.</p>
+    <div class="defile"><table class="builds"><thead><tr><th>Tier</th><th>Voiture</th><th>Runes</th><th class="nombre">Note</th>${choix ? '<th class="nombre">Temps</th>' : '<th class="nombre">Circuits finis</th><th class="nombre">Records</th>'}<th class="nombre">Courses</th></tr></thead><tbody>
+      ${builds.slice(0, NB_BUILDS).map(b => { const [v, runes] = nomBuild(b.id); return `<tr><td><b>${rang(b.note)}</b></td><td>${miniature(b.id.split('|')[0])}${v}</td><td>${runes}</td><td class="nombre">${Math.round(b.note)}</td>
+        ${choix ? `<td class="nombre">${b.arrivees ? secondes(donnees.circuits[choix].builds[b.id].temps[0]) + ' s' : '--'}</td>` : `<td class="nombre">${b.arrivees} / 12</td><td class="nombre">${b.records || '–'}</td>`}<td class="nombre">${nombre(b.courses)}</td></tr>`; }).join('')}
+    </tbody></table></div>
+
+    <h2>Quelle voiture pour quel circuit ?</h2>
+    <p class="aide">Temps moyen des trois meilleures lignées, en secondes. Plus la case est bleue, plus la voiture est proche de la meilleure, encadrée en jaune. ★ : la voiture avantagée par le jeu.</p>
+    <div class="defile"><table class="chaleur"><thead><tr><th>Circuit</th>${VOITURES.map(v => `<th>${nomVoiture(v.id)}</th>`).join('')}<th>Record absolu</th></tr></thead><tbody>
+      ${CIRCUITS.map(c => {
+        const temps = VOITURES.map(v => tempsMoyen('voitures', c.id, v.id)), mini = Math.min(...temps.filter(Boolean)), record = donnees.meilleurs[c.id];
+        return `<tr><th scope="row">${c.nom}</th>${temps.map((t, i) => `<td class="${t === mini ? 'premier' : ''}" style="--force:${t ? Math.max(0, (mini / t - .4) / .6 * 100).toFixed() : 0}%">${t ? secondes(t) : '--'}${VOITURES[i].specialite === c.type ? ' ★' : ''}</td>`).join('')}
+          <th>${record ? `${secondes(record.temps)} s · ${record.pseudo}` : '--'}</th></tr>`;
+      }).join('')}
+    </tbody></table></div>
+
+    <h2>Comment lire cette tier list</h2>
+    <p>Tier S : 95 ou plus. A : 85. B : 75. C : 60. D : en dessous. Le meilleur de chaque catégorie vaut toujours 100. La marge (±) dit de combien une note change d'un circuit à l'autre.</p>
+    <p>C'est l'avis d'IA qui réagissent 20 fois par seconde, et qui tentent les raccourcis les plus risqués des milliers de fois. Une voiture facile à conduire peut donc être meilleure pour toi que pour elles.</p>
+    <p>L'évolution favorise ce qui marche tôt : un build peu essayé (colonne « Courses ») est peut-être sous-estimé. Les notes se précisent tant que les IA tournent.</p>`;
+}
+
+async function rafraichir() {
+  try {
+    donnees = await (await fetch('/api/ia/stats')).json();
+    const { scrollLeft } = document.querySelector('.defile') ?? {};
+    afficher();
+    if (scrollLeft) document.querySelector('.defile').scrollLeft = scrollLeft;
+  } catch (erreur) {
+    console.error(erreur);
+    if (!donnees) $('contenu').innerHTML = '<p>Le serveur des IA ne répond pas.</p>';
+  }
+}
+await rafraichir();
+preparerMiniatures().catch(console.error);
+setInterval(() => { if (!document.hidden) rafraichir(); }, FRAICHEUR);
+</script>
+</body>
+</html>

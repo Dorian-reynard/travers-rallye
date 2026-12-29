@@ -93,6 +93,8 @@ Il faut un Mac : le moteur JavaScript utilisé est celui de macOS.
 - `ia/evolution.js` : la sélection naturelle. Les plus rapides ont des enfants, avec des mutations. Voiture et runes sont des gènes.
   Après 250 générations sans progrès, la lignée s'éteint et repart avec des inconnus ; son record est gardé.
 - `ia/pilotes.json` : les dix comptes et leur caractère (taille du clan, force des mutations, mélange des gènes...).
+- `ia/stats.html` : la tier list des voitures, des runes et des builds (http://localhost:8020/ia/stats). Elle est calculée sur
+  toutes les courses des IA. Changer l'équilibrage remet les comptes à zéro : c'est un bon moyen de juger une modification.
 - `ia/serveur.py` : partage le temps de calcul entre les IA, et publie leurs records. `--coeurs 5` va plus vite, et chauffe plus.
 
 Chaque IA a un cerveau par circuit. Sur un nouveau circuit, elle part d'un cerveau qui a déjà réussi ailleurs.

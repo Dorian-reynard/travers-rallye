@@ -1,6 +1,6 @@
 """Le serveur des IA : une copie du jeu où dix IA apprennent à conduire par sélection naturelle.
 
-    python3 ia/serveur.py               les voir évoluer : http://localhost:8020/ia
+    python3 ia/serveur.py               les voir évoluer : http://localhost:8020/ia (tier list : /ia/stats)
     python3 ia/serveur.py --coeurs 5    évolution plus rapide, mais l'ordinateur chauffe plus
 
 Son classement (ia/classement-ia.db) est séparé de celui des joueurs. Ctrl+C arrête tout : l'évolution reprend où elle en
@@ -101,7 +101,7 @@ class Evolution:
         temoin, regles = POPULATIONS / 'regles.txt', empreinte.hexdigest()
         if temoin.exists() and temoin.read_text() != regles:
             for fichier in POPULATIONS.glob('*--*.json'):
-                ecrire(fichier, {**json.loads(fichier.read_text('utf-8')), 'generation': 0, 'meilleur': None, 'lignee': None, 'historique': []})
+                ecrire(fichier, {**json.loads(fichier.read_text('utf-8')), 'generation': 0, 'meilleur': None, 'lignee': None, 'historique': [], 'builds': {}})
             with closing(jeu.connexion()) as base, base:
                 for table in ('scores', 'fantomes'):
                     base.executemany(f'DELETE FROM {table} WHERE joueur_id = ?', [(j['id'],) for j in self.joueurs.values()])
@@ -191,6 +191,42 @@ class Evolution:
                 **{c: meilleur.get(c) for c in ('temps', 'progres', 'voiture', 'runes', 'parcours')}})
         return {**self.resume(), 'pilotes': sorted(lignes, key=lambda l: (l['temps'] or 1e9, -(l['progres'] or 0)))}
 
+    @staticmethod
+    def builds(etat):
+        """Les comptes d'une lignée. Si elle n'a pas couru depuis que le serveur compte, on a au moins son champion."""
+        meilleur = etat.get('meilleur') or {}
+        champion = {f"{meilleur['voiture']}|{'+'.join(meilleur['runes'])}": [1, 1, round(meilleur['temps'], 3)]} if meilleur.get('temps') else {}
+        return etat.get('builds') or champion
+
+    def stats(self):
+        """Pour chaque circuit, ce que valent les voitures, les runes et les builds.
+        Une voiture ou une rune est jugée sur ses 3 meilleures lignées : une seule pourrait n'être qu'un coup de chance."""
+        circuits = {c: {'voitures': {}, 'runes': {}, 'builds': {}} for c in jeu.CIRCUITS}
+        for (_, circuit), etat in list(self.etats.items()):
+            lignee = {'voitures': {}, 'runes': {}, 'builds': {}}
+            for build, (courses, arrivees, temps) in self.builds(etat).items():
+                voiture, runes = build.split('|')
+                for sorte, noms in (('voitures', [voiture]), ('runes', runes.split('+')), ('builds', [build])):
+                    for nom in noms:
+                        compte = lignee[sorte].setdefault(nom, [0, 0, None])
+                        compte[0] += courses
+                        compte[1] += arrivees
+                        compte[2] = min(filter(None, (compte[2], temps)), default=None)
+            for sorte, comptes in lignee.items():
+                for nom, (courses, arrivees, temps) in comptes.items():
+                    total = circuits[circuit][sorte].setdefault(nom, {'courses': 0, 'arrivees': 0, 'temps': []})
+                    total['courses'] += courses
+                    total['arrivees'] += arrivees
+                    if temps:
+                        total['temps'] = sorted(total['temps'] + [temps])[:3]
+        records = {}
+        for _, etat in list(self.etats.items()):
+            meilleur = etat.get('meilleur') or {}
+            if meilleur.get('temps'):
+                build = f"{meilleur['voiture']}|{'+'.join(meilleur['runes'])}"
+                records[build] = records.get(build, 0) + 1
+        return {**self.resume(), 'circuits': circuits, 'champions': records}
+
 
 evolution = None
 
@@ -211,7 +247,11 @@ class Serveur(jeu.Serveur):
         champs = {nom: valeurs[0] for nom, valeurs in parse_qs(adresse.query).items()}
         circuit, pseudo = champs.get('circuit'), champs.get('pseudo')
         if adresse.path in ('/ia', '/ia/'):
-            return self.page()
+            return self.page('page.html')
+        if adresse.path == '/ia/stats':
+            return self.page('stats.html')
+        if adresse.path == '/api/ia/stats':
+            return self.repondre(200, evolution.stats())
         if circuit in jeu.CIRCUITS:
             if adresse.path == '/api/ia/circuit':
                 return self.repondre(200, evolution.circuit(circuit))
@@ -231,8 +271,8 @@ class Serveur(jeu.Serveur):
         (evolution.marche.clear if evolution.marche.is_set() else evolution.marche.set)()
         self.repondre(200, evolution.resume())
 
-    def page(self):
-        corps = (ICI / 'page.html').read_bytes()
+    def page(self, nom):
+        corps = (ICI / nom).read_bytes()
         self.send_response(200)
         self.send_header('Content-Type', 'text/html; charset=utf-8')
         self.send_header('Content-Length', str(len(corps)))
@@ -261,7 +301,7 @@ def principal():
     jeu.preparer_base()
     evolution = Evolution(max(1, min(options.coeurs, os.cpu_count() or 1)))
     evolution.demarrer()
-    print(f'Les IA évoluent : http://localhost:{options.port}/ia\nLeur jeu : http://localhost:{options.port}  (Ctrl+C pour arrêter)', flush=True)
+    print(f'Les IA évoluent : http://localhost:{options.port}/ia\nTier list : http://localhost:{options.port}/ia/stats\nLeur jeu : http://localhost:{options.port}  (Ctrl+C pour arrêter)', flush=True)
     try:
         serveur.serve_forever()
     except KeyboardInterrupt:

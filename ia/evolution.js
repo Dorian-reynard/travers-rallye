@@ -134,12 +134,26 @@ function eteindre() {
   etat.lignee = null;
 }
 
+// Compte les courses de chaque build, pour la tier list : « voiture|rune+rune+rune » → [courses, arrivées, meilleur temps]
+if (!etat.builds) {
+  etat.builds = {};
+  if (etat.meilleur) compter(etat.meilleur, etat.meilleur.temps);
+}
+function compter({ voiture, runes }, temps) {
+  const compte = etat.builds[`${voiture}|${runes.join('+')}`] ??= [0, 0, null];
+  compte[0]++;
+  if (!temps) return;
+  compte[1]++;
+  compte[2] = Math.min(compte[2] ?? Infinity, +temps.toFixed(3));
+}
+
 const debut = Date.now();
 let derniere;
 do {
   const limite = etat.lignee?.temps ? Math.min(DUREE_MAX, etat.lignee.temps * MARGE + 1) : DUREE_MAX;
   derniere = etat.population.map(gene => {
     const course = courir(gene, preparerVoiture(gene), monde, creerEtatDepart, avancerVoiture, limite);
+    compter(gene, course.temps);
     return { ...gene, note: noter(course), course };
   }).sort((a, b) => b.note - a.note);
   etat.generation++;
