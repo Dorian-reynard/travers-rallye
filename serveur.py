@@ -294,6 +294,8 @@ def general(base, joueur, limite=10):
 def temps_minimum(circuit, voiture, runes):
     """Temps pour aller tout droit du départ à l'arrivée, à fond : aucun raccourci ne fait mieux"""
     points, v = CIRCUITS[circuit]['points'], VOITURES[voiture]
+    if CIRCUITS[circuit].get('portails') or CIRCUITS[circuit].get('accelerateurs'):
+        return 1.5  # on peut y sauter ou dépasser la ligne droite : le calcul ci-dessous ne vaut plus
 
     def effet(reglage):
         return math.prod(RUNES[r]['effets'].get(reglage, 1) for r in runes)

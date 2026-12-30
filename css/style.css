@@ -49,6 +49,7 @@ canvas { display: block; width: 100%; height: 100%; }
   font: italic 900 30px system-ui; color: var(--jaune);
   text-shadow: 2px 2px #000; pointer-events: none; white-space: pre-line;
 }
+@media (max-width: 700px) { #message { font-size: 19px; padding: 0 12px; box-sizing: border-box; } }
 /* Jauge du turbo : elle bat quand elle est pleine */
 #turbo {
   position: absolute; bottom: 40px; left: 50%; width: 220px; height: 14px; margin-left: -110px;
@@ -256,7 +257,7 @@ canvas { display: block; width: 100%; height: 100%; }
   .fiche .specialite { margin-top: 8px; padding-top: 6px; font-size: 12px; }
   .specialite small { display: inline; margin-left: 6px; }
   .contenu:has(.runes) .fiche { display: none; }
-  .vehicules { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; margin: 0; }
+  .vehicules { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; margin: 0; }
   .vehicule { padding: 3px 4px 4px; }
   .vehicule img { height: 42px; }
   .vehicule b { font-size: 13px; }
@@ -403,6 +404,9 @@ button.revoir:is(:hover, :focus-visible) { background: #fff3; outline: none; }
   .fantomes span { display: none; }
 }
 @media (max-height: 500px) { .fantomes button { padding: 3px 12px; } }
+
+/* Bi-turbo : un trait au milieu de la jauge */
+#turbo.double::after { content: ''; position: absolute; left: 50%; top: 0; bottom: 0; width: 3px; margin-left: -1px; background: #14101f; }
 
 /* Rediffusion : la course se voit derrière */
 #ecran.rediffusion { background: none; }

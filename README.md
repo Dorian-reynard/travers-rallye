@@ -22,9 +22,12 @@ peuvent jouer aussi, à l'adresse IP de l'ordinateur suivie de `:8010`.
 | Modifier un circuit | `donnees/circuits.json`, puis relancer `blender/circuits.py` |
 | Changer la conduite | `js/physique.js` |
 | Changer l'animation des voitures | `js/voiture/animation.js` |
+| Changer les geysers, portails, flèches, la gravité | `js/circuit/mecanismes.js` (règles), `js/circuit/mecanismes3d.js` (dessin) |
 | Changer la hauteur du sol, les obstacles | `js/circuit/relief.js`, `js/circuit/monde.js` |
 | Changer le ciel, la lumière, la caméra | `js/ambiance.js` |
-| Changer la poussière, les traces, le flou | `js/effets.js` |
+| Changer la poussière, les étincelles, les traits de vitesse | `js/effets.js` |
+| Changer les flammes du turbo, leurs couleurs | `js/voiture/flammes.js` |
+| Choisir quel effet part à quel moment | `reagir()` dans `js/course.js` |
 | Changer les sons, les touches | `js/sons.js`, `js/commandes.js` |
 | Changer la mini-carte | `js/interface/minicarte.js`, `css/style.css` |
 | Changer la fiche, les images des boutons du garage | `js/interface/fiche.js`, `js/interface/miniatures.js` |
@@ -34,6 +37,9 @@ peuvent jouer aussi, à l'adresse IP de l'ordinateur suivie de `:8010`.
 
 `js/main.js` fait tourner la boucle, `js/jeu.js` charge les courses
 et `js/course.js` assemble tous les morceaux pendant une course.
+
+La physique avance toujours par pas de 1/60 s (`PAS` dans `js/course.js`), quel que soit l'écran : les mêmes touches donnent la même
+course partout. L'image montre la voiture entre deux pas. Ne pas changer `PAS` : les temps, les médailles et les IA en dépendent.
 
 ## Modifier un modèle dans Blender
 
@@ -67,6 +73,10 @@ Les falaises viennent de la formule de `js/circuit/relief.js` : la hauteur du so
 entre deux portions de route. C'est ce qui permet les raccourcis, donc ne pas la lisser.
 `blender/circuits.py` contient la même formule : changer les deux ensemble.
 
+Pour que la course reste lisible, `couleurs_route()` choisit la couleur de la piste avec la même règle partout : toujours nettement
+plus sombre ou plus claire que le sol (`CONTRASTE`), avec des bords presque blancs. Les teintes du terrain se fondent entre elles, et
+seules les falaises gardent des facettes nettes. Le petit décor sans `rayon` reste loin de la route.
+
 L'objet `Falaises` de chaque circuit habille ces sauts de roche, pour qu'on ne devine pas les passages. Ce n'est
 qu'un décor : il n'a pas de `rayon`, donc la voiture passe au travers. Il se règle dans `falaises()` de
 `blender/circuits.py`, et `degagerLaVue()` de `js/circuit/monde.js` l'empêche de cacher la voiture.
@@ -82,6 +92,22 @@ reprenant de la vitesse et du turbo à chaque fois. Si une seule ligne droite da
 
 `biome` et `ambiance` (ciel, brouillard, lumières, poussière) sont facultatifs. `relief` aussi : avec `mer`, l'eau remplace
 tout ce qui est plus bas, et la voiture roule dessus.
+
+## Les circuits à règle particulière
+
+Cinq circuits changent les règles. Tout se décide dans `donnees/circuits.json`, avec un de ces réglages :
+
+| Réglage | Effet |
+|---|---|
+| `gravite` | Moins de 1 : les sauts durent plus longtemps. En l'air, le moteur ne pousse pas |
+| `lacGele` | Hors piste, l'eau gelée ne freine presque plus, mais on n'y tourne plus |
+| `geysers` | Ils jaillissent en rythme avec le chrono et projettent la voiture en avant |
+| `portails` | On ressort ailleurs avec la même vitesse. Certains renvoient en arrière |
+| `accelerateurs` | Des flèches au sol qui poussent dans leur sens, et servent de tremplin hors piste |
+
+`js/circuit/mecanismes.js` contient les règles, sans rien dessiner : les IA utilisent donc exactement les mêmes. On peut
+en mélanger plusieurs sur un circuit. `regle` et `conseil` sont les textes montrés au joueur.
+Une flèche hors piste doit rester loin de la route, sinon elle éjecte ceux qui veulent y rester.
 
 ## Le serveur des IA
 
@@ -112,7 +138,8 @@ dont c'est la `specialite` y gagne un petit bonus, réglé par `BONUS_MOTEUR` et
 Après la voiture, on choisit jusqu'à trois runes : une pour les roues, une pour la carrosserie, une pour le moteur.
 Elles sont dans `donnees/runes.json` : `effets` multiplie un réglage de la voiture, `ajouts` l'augmente. Les réglages
 possibles sont ceux de `donnees/voitures.json` et de `DE_SERIE` dans `js/physique.js`. Relancer `serveur.py` après
-avoir changé ce fichier. Les pièces 3D qui les montrent sur la voiture sont construites dans `js/voiture/runes3d.js`.
+avoir changé ce fichier. Une rune doit changer la façon de
+conduire, pas seulement un chiffre. Les pièces 3D qui les montrent sur la voiture sont construites dans `js/voiture/runes3d.js`.
 
 ## Dérapage et turbo
 

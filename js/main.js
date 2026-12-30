@@ -8,7 +8,7 @@ import { CIRCUITS } from './donnees/circuits.js';
 import { ouvrirSession } from './interface/connexion.js';
 import { dessinerGarage } from './interface/garage.js';
 
-const DUREE_MAX_IMAGE = .033;    // évite les bonds quand l'ordinateur ralentit
+const DUREE_MAX_IMAGE = .1;      // évite un bond quand le jeu se fige ; en dessous de 10 images par seconde, il ralentit
 const ATTENTE_RESULTATS = 1.5;   // secondes entre l'arrivée et l'écran des résultats
 
 ecouterCommandes();

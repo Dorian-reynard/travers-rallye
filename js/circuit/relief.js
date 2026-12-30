@@ -63,7 +63,7 @@ export function creerRelief(circuit, trace, objetTerrain) {
     return terrain(x, z);
   }
 
-  return { terrain, sol, sculpte: !!grille };
+  return { terrain, sol, mer, sculpte: !!grille };
 }
 
 // Projette les triangles du terrain sur une grille régulière. La grille ne garde que l'écart avec

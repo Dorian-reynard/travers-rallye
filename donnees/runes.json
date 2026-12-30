@@ -1,14 +1,17 @@
 [
-  { "id": "herbe", "emplacement": "roues", "nom": "Crampons", "texte": "Bien moins freiné hors piste", "effets": { "horsPiste": 0.84 } },
-  { "id": "clous", "emplacement": "roues", "nom": "Clous", "texte": "Le verglas ne glisse presque plus, et meilleure accroche partout", "effets": { "verglas": 4, "adherence": 1.15, "horsPiste": 0.94 } },
-  { "id": "route", "emplacement": "roues", "nom": "Slicks", "texte": "Plus rapide et mieux accroché sur la route", "effets": { "frottement": 0.83, "adherence": 1.2 } },
+  { "id": "herbe", "emplacement": "roues", "nom": "Crampons", "texte": "Bien moins freiné hors piste", "effets": {"horsPiste": 0.84} },
+  { "id": "clous", "emplacement": "roues", "nom": "Clous", "texte": "Accroche sur la glace, et retomber hors piste ne ralentit presque plus", "effets": {"verglas": 4, "adherence": 1.15, "horsPiste": 0.95, "atterrissage": 0.15} },
+  { "id": "route", "emplacement": "roues", "nom": "Slicks", "texte": "Plus rapide et mieux accroché sur la route, mais s'enlise hors piste", "effets": {"frottement": 0.83, "adherence": 1.2, "horsPiste": 1.1} },
+  { "id": "ricochet", "emplacement": "roues", "nom": "Ricochets", "texte": "Une grosse chute te fait rebondir vers l'avant, comme un galet", "effets": {}, "ajouts": {"rebond": 0.55} },
 
-  { "id": "planeur", "emplacement": "carrosserie", "nom": "Planeur", "texte": "La jauge se remplit aussi en l'air, et la voiture y tourne mieux", "effets": { "directionAir": 2 }, "ajouts": { "jaugeAir": 0.5 } },
-  { "id": "ressort", "emplacement": "carrosserie", "nom": "Pare-chocs à ressort", "texte": "Un choc remplit un tiers de la jauge et te freine moins", "effets": { "elanChoc": 1.7, "rebondChoc": 0.7, "jaugeChoc": 2 }, "ajouts": { "jaugeParChoc": 0.34 } },
-  { "id": "aimant", "emplacement": "carrosserie", "nom": "Aimant à danger", "texte": "Frôler un arbre ou un rocher remplit la moitié de la jauge", "effets": { "gainFrolement": 3.4 } },
+  { "id": "planeur", "emplacement": "carrosserie", "nom": "Planeur", "texte": "Garde Espace enfoncé en l'air pour planer. La jauge s'y remplit aussi", "effets": {"directionAir": 2}, "ajouts": {"jaugeAir": 0.7, "planer": 45} },
+  { "id": "ressort", "emplacement": "carrosserie", "nom": "Pare-chocs à ressort", "texte": "Un choc remplit un tiers de la jauge et te freine moins", "effets": {"elanChoc": 1.7, "rebondChoc": 0.7, "jaugeChoc": 2}, "ajouts": {"jaugeParChoc": 0.34} },
+  { "id": "aimant", "emplacement": "carrosserie", "nom": "Aimant à danger", "texte": "Attire la voiture vers les obstacles. Les frôler remplit plus d'un tiers de la jauge", "effets": {"gainFrolement": 2.8}, "ajouts": {"attraction": 150} },
+  { "id": "enclume", "emplacement": "carrosserie", "nom": "Enclume", "texte": "Frein en l'air : tu plonges. Plus l'impact est fort, plus la jauge se remplit", "effets": {}, "ajouts": {"plongee": 1300} },
 
-  { "id": "moteur", "emplacement": "moteur", "nom": "Gros moteur", "texte": "Meilleure accélération, partout", "effets": { "acceleration": 1.1 } },
-  { "id": "dynamo", "emplacement": "moteur", "nom": "Dynamo", "texte": "Déraper remplit la jauge deux fois plus vite", "effets": { "gainDerapage": 2 } },
-  { "id": "reservoir", "emplacement": "moteur", "nom": "Grand réservoir", "texte": "Le turbo dure nettement plus longtemps", "effets": { "dureeTurbo": 1.4 } },
-  { "id": "nitro", "emplacement": "moteur", "nom": "Nitro instable", "texte": "Turbo beaucoup plus fort, mais un choc vide la jauge", "effets": { "forceTurbo": 1.6, "jaugeChoc": 0 } }
+  { "id": "moteur", "emplacement": "moteur", "nom": "Gros moteur", "texte": "Meilleure accélération, partout", "effets": {"acceleration": 1.09} },
+  { "id": "dynamo", "emplacement": "moteur", "nom": "Dynamo", "texte": "Freiner recharge la jauge, même hors piste, et déraper la remplit plus vite", "effets": {"gainDerapage": 2.4}, "ajouts": {"jaugeFrein": 2} },
+  { "id": "reservoir", "emplacement": "moteur", "nom": "Grand réservoir", "texte": "Le turbo dure nettement plus longtemps", "effets": {"dureeTurbo": 1.45} },
+  { "id": "nitro", "emplacement": "moteur", "nom": "Nitro instable", "texte": "Turbo beaucoup plus fort, mais la direction se bloque presque pendant la poussée", "effets": {"forceTurbo": 1.4, "jaugeChoc": 0, "directionTurbo": 0.3} },
+  { "id": "biturbo", "emplacement": "moteur", "nom": "Bi-turbo", "texte": "Pars avec deux turbos en réserve : lance-les séparément, ou d'un seul coup", "effets": {}, "ajouts": {"jaugeMax": 1} }
 ]

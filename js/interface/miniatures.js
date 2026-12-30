@@ -5,7 +5,7 @@ import { RUNES } from '../donnees/runes.js';
 import { creerVoiture } from '../voiture/modele.js';
 
 // Sous quel angle montrer chaque rune (en radians) ; ANGLE pour les autres
-const ANGLES = { herbe: 2.5, clous: 2.5, route: 2.5, planeur: .7, nitro: .8 }, ANGLE = -.9;
+const ANGLES = { herbe: 2.5, clous: 2.5, route: 2.5, ricochet: 2.5, planeur: .7, nitro: .8 }, ANGLE = -.9;
 
 const images = new Map(); // id de la voiture ou de la rune : adresse de l'image
 

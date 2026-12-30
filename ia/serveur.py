@@ -95,7 +95,7 @@ class Evolution:
         """Si la conduite, une voiture ou un circuit a changé, les anciens temps des IA ne valent plus rien.
         Elles gardent leurs cerveaux, et refont leurs temps."""
         empreinte = hashlib.sha256()
-        for nom in ('js/physique.js', 'js/circuit/trace.js', 'js/circuit/relief.js', 'ia/cerveau.js',
+        for nom in ('js/physique.js', 'js/circuit/trace.js', 'js/circuit/relief.js', 'js/circuit/mecanismes.js', 'ia/cerveau.js',
                     'donnees/circuits.json', 'donnees/voitures.json', 'donnees/runes.json'):
             empreinte.update((RACINE / nom).read_bytes())
         temoin, regles = POPULATIONS / 'regles.txt', empreinte.hexdigest()

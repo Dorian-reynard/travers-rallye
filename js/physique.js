@@ -54,7 +54,19 @@ const DE_SERIE = {
   gainDerapage: 1, gainFrolement: 1, dureeTurbo: 1, forceTurbo: 1,
   jaugeAir: 0,         // vitesse à laquelle la jauge se remplit en l'air (1 : comme sur la route)
   jaugeParChoc: 0,     // part de la jauge gagnée à chaque vrai choc
+  jaugeMax: 1,         // nombre de turbos qu'on peut garder en réserve
+  jaugeFrein: 0,       // jauge gagnée par seconde de freinage au sol, même hors piste
+  directionTurbo: 1,   // part de la maniabilité gardée pendant la poussée
+  attraction: 0,       // force qui attire vers l'obstacle le plus proche
+  atterrissage: 1,     // part du ralentissement subi en retombant hors piste
+  planer: 0,           // Espace maintenu en l'air : vitesse de chute maximum (0 : ne plane pas)
+  rebond: 0,           // part de la chute rendue en rebond à l'atterrissage
+  plongee: 0,          // Frein en l'air : force qui tire vers le sol ; l'impact remplit la jauge
+  sautsEnAir: 0,       // petits sauts possibles sans retoucher le sol
+  coussin: 0,          // 1 : aéroglisseur, la glace et la nature du sol ne changent rien
 };
+const PORTEE_AIMANT = 75, PRISE_AIMANT = 24, REBOND_MINIMUM = 130, ELAN_REBOND = .75;
+const PLONGEE_MINIMUM = 160, JAUGE_PLONGEE = 700; // un petit saut ne rapporte rien : il faut tomber de haut
 
 // Applique les runes (donnees/runes.json) : chaque effet multiplie un réglage de la voiture,
 // chaque ajout s'y additionne.
@@ -74,7 +86,7 @@ export function reglerPour(voiture, circuit) {
 }
 
 // État de la voiture posée au départ. « angle » est en radians, « y » est la hauteur.
-export function creerEtatDepart(trace, relief) {
+export function creerEtatDepart(trace, relief, voiture = DE_SERIE) {
   const [depart, , suite] = trace.points.slice(1, 4);
   const [x, z] = depart;
   return {
@@ -82,18 +94,20 @@ export function creerEtatDepart(trace, relief) {
     vx: 0, vz: 0, vy: 0,
     angle: Math.atan2(suite[1] - z, suite[0] - x),
     enLair: false, surVerglas: false, horsPiste: false,
-    jauge: 1, turbo: 0,          // jauge de 0 à 1 (pleine au départ), secondes de poussée restantes
+    jauge: voiture.jaugeMax, turbo: 0, // jauge pleine au départ (1 par turbo en réserve), secondes de poussée restantes
     appuye: false, demande: 0,   // Espace est enfoncé ; secondes pendant lesquelles l'appui compte encore
     saute: false,                // la voiture est en l'air à cause d'un saut
     repit: 0,                    // secondes sans nouvelle perte de jauge après un choc
     distance: 0, derape: 0,      // distance au centre de la route ; secondes de dérapage restantes
     frole: null,                 // dernier obstacle frôlé, pour ne le compter qu'une fois
+    sauts: 0, plonge: false,     // sauts déjà faits en l'air ; la voiture plonge
+    temps: 0, repitMecanisme: 0, // secondes depuis que la voiture a bougé ; repos après un geyser, un portail...
   };
 }
 
 // Avance la voiture de dt secondes et renvoie ce dont les sons et effets ont besoin.
 export function avancerVoiture(etat, voiture, commandes, monde, arrivee, dt) {
-  const { trace, relief, obstacles } = monde;
+  const { trace, relief, obstacles, mecanismes } = monde;
   const cos = Math.cos(etat.angle), sin = Math.sin(etat.angle);
   const { enLair } = etat;
 
@@ -111,16 +125,18 @@ export function avancerVoiture(etat, voiture, commandes, monde, arrivee, dt) {
   const derape = etat.derape > 0;
   if (etat.turbo > 0) avant += (enLair || etat.horsPiste ? TURBO.herbe : TURBO.poussee * voiture.acceleration) * voiture.forceTurbo * dt;
   if (commandes.gaz && !arrivee && !enLair) avant += voiture.acceleration * dt;
-  if (commandes.frein) avant -= FREINAGE * dt;
+  etat.plonge = !!voiture.plongee && enLair && commandes.frein;
+  if (commandes.frein && !etat.plonge) avant -= FREINAGE * dt;
   const frottement = arrivee ? 2 : voiture.frottement;
   const adherence = enLair ? 0 : derape ? voiture.adherence * BORD.adherence : voiture.adherence;
   avant *= Math.exp(-frottement * dt);
-  laterale *= Math.exp(-adherence * (etat.surVerglas ? voiture.verglas : 1) * dt);
+  laterale *= Math.exp(-adherence * (voiture.coussin ? 1 : etat.surLac ? mecanismes.lacGele.adherence * voiture.verglas * 5 : etat.surVerglas ? voiture.verglas : 1) * dt);
 
   // 3. Direction (inversée en marche arrière, faible à basse vitesse)
   const rotation = volant * (derape ? voiture.maniabilite + BORD.pivot : voiture.maniabilite)
     * Math.min(1, Math.abs(avant) / 140) * Math.sign(avant || 1)
-    * (enLair ? voiture.directionAir : etat.surVerglas ? .75 : 1);
+    * (enLair ? voiture.directionAir : (etat.surVerglas || etat.surLac) && !voiture.coussin ? .75 : 1)
+    * (etat.turbo > 0 ? voiture.directionTurbo : 1);
 
   // 4. Déplacement
   etat.vx = cos * avant - sin * laterale;
@@ -128,6 +144,8 @@ export function avancerVoiture(etat, voiture, commandes, monde, arrivee, dt) {
   etat.angle += rotation * dt;
   etat.x += etat.vx * dt;
   etat.z += etat.vz * dt;
+
+  if (voiture.attraction) attirer(etat, voiture, obstacles, dt);
 
   // 5. Collisions
   const route = trace.plusProche(etat.x, etat.z);
@@ -138,23 +156,30 @@ export function avancerVoiture(etat, voiture, commandes, monde, arrivee, dt) {
 
   // 6. Hauteur : sauts et atterrissages
   const chute = -etat.vy;
-  suivreLeSol(etat, relief.sol(etat.x, etat.z), dt);
+  if (etat.plonge) etat.vy -= voiture.plongee * dt;
+  else if (voiture.planer && commandes.turbo && etat.vy < -voiture.planer) etat.vy = -voiture.planer;
+  suivreLeSol(etat, relief.sol(etat.x, etat.z), dt, GRAVITE * (mecanismes?.gravite ?? 1));
   const impact = enLair && !etat.enLair ? Math.max(0, chute) : 0;
+  if (impact) retomber(etat, voiture, impact);
 
   // 7. Hors piste, on ralentit, plus ou moins selon la voiture, et bien moins en plein turbo
   const horsPiste = etat.horsPiste = route.distance > LIMITE_PISTE;
+  etat.surLac = !!mecanismes?.lacGele && horsPiste && !etat.enLair && etat.y <= relief.mer + 1;
   if (horsPiste && !etat.enLair) {
-    const ralenti = Math.exp(-voiture.horsPiste * (etat.turbo ? dt * TURBO.freinHerbe : etat.saute ? TURBO.atterrissage : dt));
+    const duree = etat.turbo ? dt * TURBO.freinHerbe : etat.saute ? Math.max(dt, TURBO.atterrissage * voiture.atterrissage) : dt;
+    const ralenti = Math.exp(-voiture.horsPiste * duree * (etat.surLac ? mecanismes.lacGele.frein : 1));
     etat.vx *= ralenti;
     etat.vz *= ralenti;
   }
-  if (!etat.enLair) etat.saute = false;
+  if (!etat.enLair) { etat.saute = false; etat.sauts = 0; }
+  const evenement = arrivee ? null : mecanismes?.agir(etat, relief, dt) ?? null;
   const vitesse = Math.hypot(etat.vx, etat.vz);
-  const frolement = remplirJauge(etat, voiture, { laterale, vitesse, choc, obstacles }, dt);
+  if (etat.temps || vitesse > 1) etat.temps += dt;
+  const frolement = remplirJauge(etat, voiture, { laterale, vitesse, choc, obstacles, frein: commandes.frein }, dt);
   etat.x = borner(etat.x, LIMITES_CARTE.xMin, LIMITES_CARTE.xMax);
   etat.z = borner(etat.z, LIMITES_CARTE.zMin, LIMITES_CARTE.zMax);
 
-  return { route, choc, horsPiste, cos, sin, avant, laterale, volant, rotation, derape, saut, impact, frolement, vitesse };
+  return { route, choc, horsPiste, cos, sin, avant, laterale, volant, rotation, derape, saut, impact, frolement, vitesse, evenement };
 }
 
 // Réagit dès l'appui. Renvoie 'grand' (turbo) ou 'petit' (petit saut) à cet instant, sinon null.
@@ -163,9 +188,13 @@ function gererTurbo(etat, voiture, enfonce, dt) {
   etat.appuye = enfonce;
   etat.turbo = Math.max(0, etat.turbo - dt);
   const grand = etat.jauge >= 1;
-  if (!etat.demande || (etat.enLair && !grand)) return null; // le turbo part même en l'air, pas le petit saut
+  // Le turbo part même en l'air ; le petit saut, seulement avec une voiture qui sait resauter
+  const ressaut = etat.enLair && !grand && etat.sauts < voiture.sautsEnAir;
+  if (!etat.demande || (etat.enLair && !grand && !ressaut)) return null;
   etat.demande = 0;
-  if (grand) { etat.jauge = 0; etat.turbo = TURBO.duree * voiture.dureeTurbo; }
+  if (ressaut) { etat.sauts++; etat.vy = TURBO.petitSaut; return 'petit'; }
+  // Avec deux turbos en réserve, le second prolonge le premier au lieu de le remplacer
+  if (grand) { etat.jauge--; etat.turbo = TURBO.duree * voiture.dureeTurbo + (voiture.jaugeMax > 1 ? etat.turbo : 0); }
   if (!etat.enLair) {
     etat.saute = true;
     // En montée, le saut s'ajoute à l'élan de la pente ; borné, sinon une falaise ferait décoller très haut
@@ -175,12 +204,12 @@ function gererTurbo(etat, voiture, enfonce, dt) {
 }
 
 // Remplit la jauge. Renvoie true à l'instant où la voiture frôle un obstacle.
-function remplirJauge(etat, voiture, { laterale, vitesse, choc, obstacles }, dt) {
+function remplirJauge(etat, voiture, { laterale, vitesse, choc, obstacles, frein }, dt) {
   // Un vrai choc coûte une partie de la jauge, une seule fois : les rebonds qui suivent ne comptent pas
   etat.repit = Math.max(0, etat.repit - dt);
   if (!etat.repit && choc.some(force => force > CHOC_FORT)) {
     etat.turbo = 0;
-    etat.jauge = Math.min(1, etat.jauge * voiture.jaugeChoc + voiture.jaugeParChoc);
+    etat.jauge = Math.min(voiture.jaugeMax, etat.jauge * voiture.jaugeChoc + voiture.jaugeParChoc);
     etat.repit = .5;
   }
   if (choc.length) return false;
@@ -189,8 +218,9 @@ function remplirJauge(etat, voiture, { laterale, vitesse, choc, obstacles }, dt)
   const rythme = etat.enLair ? voiture.jaugeAir : etat.horsPiste ? 0 : 1;
   if (rythme && !etat.turbo && vitesse > 100) {
     const gain = rythme * (etat.derape && Math.abs(laterale) > GLISSE_DERAPAGE ? TURBO.derapage * voiture.gainDerapage : 1);
-    etat.jauge = Math.min(1, etat.jauge + gain * dt / TURBO.remplissage);
+    etat.jauge = Math.min(voiture.jaugeMax, etat.jauge + gain * dt / TURBO.remplissage);
   }
+  if (frein && voiture.jaugeFrein && !etat.enLair && vitesse > 100) etat.jauge = Math.min(voiture.jaugeMax, etat.jauge + voiture.jaugeFrein * dt);
 
   if (vitesse < VITESSE_FROLEMENT) return false;
   const frole = obstacles.find(o => o !== etat.frole
@@ -198,7 +228,7 @@ function remplirJauge(etat, voiture, { laterale, vitesse, choc, obstacles }, dt)
     && Math.hypot(etat.x - o.x, etat.z - o.z) < o.rayon + RAYON_VOITURE + DISTANCE_FROLEMENT);
   if (!frole) return false;
   etat.frole = frole;
-  etat.jauge = Math.min(1, etat.jauge + TURBO.frolement * voiture.gainFrolement);
+  etat.jauge = Math.min(voiture.jaugeMax, etat.jauge + TURBO.frolement * voiture.gainFrolement);
   return true;
 }
 
@@ -236,11 +266,36 @@ function heurterMur(etat, route) {
   }
 }
 
-function suivreLeSol(etat, hauteurSol, dt) {
-  const prochaine = etat.y + (etat.vy - GRAVITE * dt) * dt;
+// Aimant : la voiture est tirée vers l'obstacle le plus proche. Il lâche prise juste avant le contact : c'est là qu'on frôle
+function attirer(etat, { attraction }, obstacles, dt) {
+  let proche = null, mini = PORTEE_AIMANT;
+  for (const o of obstacles) {
+    const distance = Math.hypot(o.x - etat.x, o.z - etat.z) - o.rayon;
+    if (distance < mini && etat.y < o.sommet) { mini = distance; proche = o; }
+  }
+  if (!proche || mini < PRISE_AIMANT) return;
+  const dx = proche.x - etat.x, dz = proche.z - etat.z, distance = Math.hypot(dx, dz) || 1;
+  etat.vx += dx / distance * attraction * dt;
+  etat.vz += dz / distance * attraction * dt;
+}
+
+// Ce qu'une grosse chute rapporte avec certaines runes
+function retomber(etat, voiture, impact) {
+  if (voiture.plongee && etat.plonge) etat.jauge = Math.min(voiture.jaugeMax, etat.jauge + Math.max(0, impact - PLONGEE_MINIMUM) / JAUGE_PLONGEE);
+  if (!voiture.rebond || impact < REBOND_MINIMUM) return;
+  etat.vy = impact * voiture.rebond;
+  etat.y += .7;
+  etat.enLair = true;
+  const vitesse = Math.hypot(etat.vx, etat.vz) || 1, gain = 1 + impact * ELAN_REBOND / Math.max(200, vitesse);
+  etat.vx *= gain;
+  etat.vz *= gain;
+}
+
+function suivreLeSol(etat, hauteurSol, dt, gravite) {
+  const prochaine = etat.y + (etat.vy - gravite * dt) * dt;
   if (prochaine > hauteurSol + .6) {
     etat.y = prochaine;
-    etat.vy -= GRAVITE * dt;
+    etat.vy -= gravite * dt;
     etat.enLair = true;
   } else {
     etat.vy = borner((hauteurSol - etat.y) / (dt || 1), -150, 150);

@@ -3,6 +3,7 @@
 
 const BRAQUAGE_MAX = .5;      // radians
 const DEBATTEMENT = .13;      // course des roues, en mètres
+const DUREE_MAX = .033;        // au-delà, les ressorts s'emballeraient
 const borner = (v, max) => Math.max(-max, Math.min(max, v));
 
 // Rapproche une valeur de sa cible, à la même vitesse quel que soit le nombre d'images par seconde
@@ -37,6 +38,8 @@ export function creerAnimation(modele) {
   modele.traverse(objet => { if (objet.material?.name === 'Feu_stop') feuxStop.push(objet.material); });
 
   const tangage = creerRessort(), roulis = creerRessort(), pompage = creerRessort(160, 12);
+  const etirement = creerRessort(210, 11); // turbo : la caisse s'allonge d'un coup, puis reprend sa forme
+  let temps = 0;
   let braquage = 0, vitesseAvant = 0, etaitEnLair = false, chute = 0;
 
   function appliquer() {
@@ -50,13 +53,13 @@ export function creerAnimation(modele) {
   return {
     // etat : voiture (physique.js) ; r : résultat de avancerVoiture()
     animer(etat, r, commandes, relief, dt) {
-      if (!dt) dt = 1e-4;
+      dt = Math.min(DUREE_MAX, dt || 1e-4);
       const { cos, sin } = r, echelle = modele.scale.x;
 
       // Roues : rotation, braquage, blocage à l'arrière en dérapage
       braquage = approcher(braquage, r.volant * BRAQUAGE_MAX, 10, dt);
       for (const roue of roues) {
-        const patinage = !roue.avant && commandes.gaz ? 250 : 0;
+        const patinage = roue.avant || !commandes.gaz ? 0 : etat.turbo > 0 ? 700 : 250;
         const vitesse = r.derape && !roue.avant ? r.avant * .3 : r.avant + patinage;
         roue.angle = (roue.angle + vitesse * dt / (rayon * echelle)) % (Math.PI * 2);
       }
@@ -92,10 +95,15 @@ export function creerAnimation(modele) {
       else if (etaitEnLair) { pompage.vitesse += Math.max(-2.6, chute / 90); chute = 0; }
       etaitEnLair = etat.enLair;
       if (r.saut) pompage.vitesse += r.saut === 'grand' ? 2.2 : 1.2; // la caisse se détend en sautant
+      // Allumage du turbo : le nez se lève et la caisse s'étire. Ensuite elle vibre, tant que ça pousse.
+      if (r.saut === 'grand') { tangage.vitesse += 1.7; etirement.vitesse += 3.4; }
+      temps += dt;
+      const pousse = etat.turbo > 0, vibration = pousse ? Math.sin(temps * 95) : 0;
+      const allonge = borner(etirement.avancer(pousse ? .05 : 0, dt), .22);
       caisse.rotation.z = tangage.avancer(acceleration * .00011, dt);
       caisse.rotation.x = roulis.avancer(-borner(r.avant * r.rotation * .00006, .11), dt);
-      caisse.position.y = hauteurCaisse + borner(pompage.avancer(0, dt), .11);
-      caisse.scale.y = 1 + borner(pompage.valeur * 1.6, .25); // s'écrase et s'étire, comme dans un dessin animé
+      caisse.position.y = hauteurCaisse + borner(pompage.avancer(0, dt), .11) + vibration * .012;
+      caisse.scale.set(1 + allonge, 1 + borner(pompage.valeur * 1.6, .25) - allonge * .4, 1 - allonge * .35); // s'écrase et s'étire, comme dans un dessin animé
 
       const freine = commandes.frein;
       for (const feu of feuxStop) feu.emissive.setRGB(freine ? 1 : .22, freine ? .12 : .02, freine ? .08 : .02);

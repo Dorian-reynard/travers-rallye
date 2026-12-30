@@ -147,7 +147,7 @@ function afficher() {
 
   $('contenu').innerHTML = `
     <h2>Voitures</h2>
-    <p class="aide">La note dit à quel point la voiture approche de la plus rapide${choix ? '' : ', en moyenne sur les 12 circuits'}. Elle vient de ses trois meilleures lignées d'IA.${choix ? ' Sur un seul circuit, la chance compte beaucoup.' : ' Si deux marges (±) se recouvrent, l\'ordre peut encore changer.'}</p>
+    <p class="aide">La note dit à quel point la voiture approche de la plus rapide${choix ? '' : `, en moyenne sur les ${CIRCUITS.length} circuits`}. Elle vient de ses trois meilleures lignées d'IA.${choix ? ' Sur un seul circuit, la chance compte beaucoup.' : ' Si deux marges (±) se recouvrent, l\'ordre peut encore changer.'}</p>
     ${tierlist(voitures, v => `<div class="carte">${miniature(v.id)}<span><b>${nomVoiture(v.id)}</b><small>${points(v)}</small></span></div>`)}
 
     <h2>Runes</h2>
@@ -160,7 +160,7 @@ function afficher() {
     <p class="aide">Les ${NB_BUILDS} meilleurs. Un build qui n'est jamais arrivé au bout d'un circuit y prend zéro : ce tableau récompense les builds bons partout. Chaque build a peu de courses : cet ordre est bien moins sûr que celui des runes.</p>
     <div class="defile"><table class="builds"><thead><tr><th>Tier</th><th>Voiture</th><th>Runes</th><th class="nombre">Note</th>${choix ? '<th class="nombre">Temps</th>' : '<th class="nombre">Circuits finis</th><th class="nombre">Records</th>'}<th class="nombre">Courses</th></tr></thead><tbody>
       ${builds.slice(0, NB_BUILDS).map(b => { const [v, runes] = nomBuild(b.id); return `<tr><td><b>${rang(b.note)}</b></td><td>${miniature(b.id.split('|')[0])}${v}</td><td>${runes}</td><td class="nombre">${Math.round(b.note)}</td>
-        ${choix ? `<td class="nombre">${b.arrivees ? secondes(donnees.circuits[choix].builds[b.id].temps[0]) + ' s' : '--'}</td>` : `<td class="nombre">${b.arrivees} / 12</td><td class="nombre">${b.records || '–'}</td>`}<td class="nombre">${nombre(b.courses)}</td></tr>`; }).join('')}
+        ${choix ? `<td class="nombre">${b.arrivees ? secondes(donnees.circuits[choix].builds[b.id].temps[0]) + ' s' : '--'}</td>` : `<td class="nombre">${b.arrivees} / ${CIRCUITS.length}</td><td class="nombre">${b.records || '–'}</td>`}<td class="nombre">${nombre(b.courses)}</td></tr>`; }).join('')}
     </tbody></table></div>
 
     <h2>Quelle voiture pour quel circuit ?</h2>

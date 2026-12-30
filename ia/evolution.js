@@ -4,6 +4,7 @@
 // La physique est celle du jeu (js/physique.js) : une IA ne peut rien faire qu'un joueur ne puisse faire.
 import { creerTrace } from '../js/circuit/trace.js';
 import { creerRelief } from '../js/circuit/relief.js';
+import { creerMecanismes } from '../js/circuit/mecanismes.js';
 import { creerEtatDepart, avancerVoiture, equiper, reglerPour } from '../js/physique.js';
 import { courir, NB_POIDS } from './cerveau.js';
 
@@ -13,7 +14,7 @@ const { racine, circuit: idCircuit, etat: fichierEtat, obstacles, pilote, duree,
 const VOITURES = lire(`${racine}/donnees/voitures.json`), RUNES = lire(`${racine}/donnees/runes.json`);
 const EMPLACEMENTS = [...new Set(RUNES.map(r => r.emplacement))];
 const circuit = lire(`${racine}/donnees/circuits.json`).find(c => c.id === idCircuit);
-const DUREE_MAX = 45;     // secondes de course avant d'abandonner
+const DUREE_MAX = 60;     // secondes de course avant d'abandonner
 const MARGE = 1.6;        // une course bien plus lente que le record est arrêtée
 const PATIENCE = 250;     // générations sans progrès avant une extinction
 const ELITE = 3;          // les meilleurs, recopiés sans changement
@@ -39,7 +40,7 @@ function preparerMonde() {
       cases.get(k).push(o);
     }
   }
-  return { trace, relief, obstaclesPres: (x, z) => cases.get(cle(Math.floor(x / TAILLE), Math.floor(z / TAILLE))) ?? VIDE };
+  return { trace, relief, mecanismes: creerMecanismes(circuit), obstaclesPres: (x, z) => cases.get(cle(Math.floor(x / TAILLE), Math.floor(z / TAILLE))) ?? VIDE };
 }
 
 // Même résultat que trace.plusProche, mais en ne regardant que les morceaux de route possibles dans chaque case

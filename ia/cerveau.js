@@ -64,8 +64,8 @@ function regarder(etat, route, temps, { trace, relief, obstacles }, vue) {
 
 // Fait courir une IA. Renvoie { temps, progres, parcours } ; temps vaut null si elle n'est pas arrivée.
 export function courir(gene, voiture, monde, creerEtat, avancer, dureeMax) {
-  const { trace, relief } = monde, { poids } = gene, dt = 1 / 60;
-  const etat = creerEtat(trace, relief), commandes = {}, parcours = [];
+  const { trace, relief, mecanismes } = monde, { poids } = gene, dt = 1 / 60;
+  const etat = creerEtat(trace, relief, voiture), commandes = {}, parcours = [];
   const vue = new Float64Array(ENTREES), cache = new Float64Array(CACHES), sortie = new Float64Array(SORTIES);
   let route = trace.plusProche(etat.x, etat.z), progres = 0, quand = 0;
   for (let image = 0; image < dureeMax * 60; image++) {
@@ -87,7 +87,7 @@ export function courir(gene, voiture, monde, creerEtat, avancer, dureeMax) {
       commandes.gaz = sortie[1] > -.5; commandes.frein = sortie[2] > 1;
       commandes.turbo = sortie[3] > .5;
     }
-    ({ route } = avancer(etat, voiture, commandes, { trace, relief, obstacles: proches }, false, dt));
+    ({ route } = avancer(etat, voiture, commandes, { trace, relief, mecanismes, obstacles: proches }, false, dt));
     if (temps + dt >= parcours.length / 10) parcours.push([etat.x | 0, etat.z | 0, Math.round(etat.y), +etat.angle.toFixed(2)]);
     if (route.i > progres && route.distance < 300) { progres = route.i; quand = temps; }
     if (route.i >= trace.nb - 5 && route.distance < 120) return { temps: (image + 1) * dt, progres: 1, parcours };

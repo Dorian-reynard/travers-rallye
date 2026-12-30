@@ -1,5 +1,6 @@
 // Ciel, brouillard, lumières et caméra de la course.
 import { rendu } from './rendu.js';
+import { CALME } from './effets.js';
 
 // Le coucher de soleil d'origine ; un circuit peut changer ces couleurs avec « ambiance » dans donnees/circuits.json
 const COUCHANT = {
@@ -75,19 +76,25 @@ export function creerSoleil(scene, circuit) {
 export function creerCameraPoursuite(angleDepart) {
   const camera = new THREE.PerspectiveCamera(65, 1, 5, 8000);
   let angle = angleDepart, elan = 0, secousse = 0, temps = 0; // elan : 0 au repos, 1 en plein turbo
+  let coup = 0, penche = 0; // coup : 1 à l'allumage du turbo, puis il retombe ; penche : inclinaison dans les virages
 
   return {
     camera,
     // Secousse à l'atterrissage, selon la vitesse de chute ; rien pour un petit saut
     secouer(impact) { secousse = Math.max(secousse, Math.min(9, (impact - 110) / 20)); },
+    // Allumage du turbo : la voiture bondit devant la caméra, qui la rattrape ensuite
+    elancer() { coup = 1; },
+    // Après un portail, la caméra tourne d'un coup avec la voiture
+    tourner(tour) { angle += tour; },
     // Tourne avec un léger retard sur la voiture, ce qui rend les dérapages visibles
-    suivre({ x, y, z, angle: cible }, { trace, relief }, dt, turbo) {
+    suivre({ x, y, z, angle: cible }, { trace, relief }, dt, turbo, virage = 0) {
       angle += Math.atan2(Math.sin(cible - angle), Math.cos(cible - angle)) * Math.min(1, dt * 4);
       // Turbo : la caméra recule et le champ de vision s'élargit, vite à l'aller, doucement au retour
       elan += ((turbo ? 1 : 0) - elan) * Math.min(1, dt * (turbo ? 9 : 2.5));
-      camera.fov = 65 + 13 * elan;
+      coup *= Math.exp(-5 * dt);
+      camera.fov = 65 + 13 * elan + 9 * coup;
       camera.updateProjectionMatrix();
-      const recul = 130 + 22 * elan;
+      const recul = 130 + 22 * elan + 26 * coup;
       const cx = x - Math.cos(angle) * recul, cz = z - Math.sin(angle) * recul;
       const route = trace.plusProche(cx, cz);
       if (trace.dansTunnel(route.i) && route.distance < 250) {
@@ -99,9 +106,12 @@ export function creerCameraPoursuite(angleDepart) {
       }
       temps += dt;
       secousse *= Math.exp(-7 * dt);
-      const tremble = Math.sin(temps * 55) * secousse;
+      const vibre = CALME ? 0 : elan * .5 + coup * 2.2;
+      const tremble = Math.sin(temps * 55) * (CALME ? 0 : secousse) + Math.sin(temps * 83) * vibre;
       camera.position.y += tremble;
       camera.lookAt(x + Math.cos(angle) * 60, y + 10 - tremble, z + Math.sin(angle) * 60);
+      penche += (virage - penche) * Math.min(1, dt * 5);
+      camera.rotateZ(CALME ? 0 : penche);
     },
   };
 }

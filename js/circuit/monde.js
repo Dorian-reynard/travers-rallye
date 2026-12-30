@@ -2,22 +2,24 @@
 import { chargerGlb, couleurEcran } from '../glb.js';
 import { creerTrace } from './trace.js';
 import { creerRelief } from './relief.js';
+import { creerMecanismes } from './mecanismes.js';
+import { dessinerMecanismes } from './mecanismes3d.js';
 
 const ECHELLE = 10; // 1 mètre dans Blender = 10 unités dans le jeu
 
 export async function chargerMonde(circuit) {
-  const groupe = await chargerGlb(`modeles/circuits/${circuit.id}.glb`, { creerMatiere, instancier: true });
-  groupe.scale.setScalar(ECHELLE);
-  groupe.updateMatrixWorld(true);
-  groupe.traverse(objet => { if (objet.isMesh) objet.castShadow = objet.receiveShadow = true; });
+  const modele = await chargerGlb(`modeles/circuits/${circuit.id}.glb`, { creerMatiere, instancier: true });
+  modele.scale.setScalar(ECHELLE);
+  modele.updateMatrixWorld(true);
+  modele.traverse(objet => { if (objet.isMesh) objet.castShadow = objet.receiveShadow = true; });
 
   const trace = creerTrace(circuit);
-  const relief = creerRelief(circuit, trace, groupe.getObjectByName('Terrain'));
+  const relief = creerRelief(circuit, trace, modele.getObjectByName('Terrain'));
 
   // Tout objet Blender ayant une propriété « rayon » (en mètres) arrête la voiture,
   // sauf si elle passe au-dessus de son sommet. Un objet sans forme (les poteaux) n'a pas de sommet.
   const obstacles = [], position = new THREE.Vector3();
-  groupe.traverse(objet => {
+  modele.traverse(objet => {
     const { rayon, sommet = Infinity } = objet.userData;
     if (!rayon) return;
     objet.getWorldPosition(position);
@@ -27,8 +29,13 @@ export async function chargerMonde(circuit) {
     });
   });
 
+  const mecanismes = creerMecanismes(circuit), dessin = dessinerMecanismes(mecanismes, relief);
+  const groupe = new THREE.Group();
+  groupe.add(modele, dessin.groupe);
+
   return {
-    circuit, groupe, trace, relief, obstacles,
+    circuit, groupe, trace, relief, obstacles, mecanismes,
+    animer: dessin.animer,
     liberer() { groupe.traverse(objet => { objet.geometry?.dispose(); objet.material?.dispose(); }); },
   };
 }

@@ -70,5 +70,31 @@
     "specialite": "vitesse",
     "horsPiste": 4.9,
     "verglas": 0.13
+  },
+  {
+    "id": "mistral",
+    "nom": "Mistral (aéroglisseur, tous les sols se valent)",
+    "couleur": "#17a2a8",
+    "acceleration": 420,
+    "frottement": 0.46,
+    "adherence": 0.8,
+    "maniabilite": 3.1,
+    "specialite": "glisse",
+    "horsPiste": 2.6,
+    "verglas": 1,
+    "coussin": 1
+  },
+  {
+    "id": "criquet",
+    "nom": "Criquet (buggy à double saut)",
+    "couleur": "#8bc53f",
+    "acceleration": 470,
+    "frottement": 0.5,
+    "adherence": 1.45,
+    "maniabilite": 3,
+    "specialite": "air",
+    "horsPiste": 2.9,
+    "verglas": 0.2,
+    "sautsEnAir": 1
   }
 ]

@@ -1,4 +1,4 @@
-"""Modélise les six voitures et les exporte pour le jeu.
+"""Modélise les voitures et les exporte pour le jeu.
 
     blender -b --python blender/voitures.py                (toutes)
     blender -b --python blender/voitures.py -- lynx bison  (certaines)
@@ -39,6 +39,8 @@ VOITURES = {
     'bison': dict(couleur='#e8791c', accent='#22252b', base=(-3, 11), toit=(-2, 7), haut=25, garde=2, roue=6.2),
     'coccinelle': dict(couleur='#f2c230', accent='#fff7e6', base=(-19, 10), toit=(-9, 3), haut=24, garde=0, roue=5.6),
     'eclair': dict(couleur='#8a3ffc', accent='#ffd23f', base=(-9, 10), toit=(-6, 1), haut=20, garde=-1, roue=5.6),
+    'mistral': dict(couleur='#17a2a8', accent='#f4f4f4', base=(-12, 13), toit=(-7, 5), haut=23, garde=2, roue=4.6),
+    'criquet': dict(couleur='#8bc53f', accent='#22252b', base=(-9, 7), toit=(-7, 1), haut=24, garde=4, roue=7.2),
 }
 
 
@@ -192,6 +194,35 @@ class Voiture:
         self.boite('noir', (6, 24, 1), (24, 0, 4.6))
         self.paire('accent', (15, .8, 1), (.5, 10.3, 6.4))
         self.boite('peinture', (13, 1.2, 4.5), (-14, 0, 17))    # dérive
+
+    def mistral(self):
+        # Une jupe gonflée tout autour, et une grande hélice carénée à l'arrière
+        self.prisme('noir', [(-27, -1, 13.5), (27, -1, 13.5), (28.5, 2.5, 14.5), (26, 6.5, 12.5), (-26, 6.5, 12.5), (-28.5, 2.5, 14.5)])
+        self.paire('accent', (44, .8, 1.2), (0, 14, 3))
+        self.rond('accent', (-22, 0, 24), 9, 4, cotes=12)
+        self.rond('noir', (-22, 0, 24), 7.8, 4.4, cotes=12)
+        for a in (.5, 2.07):                                    # pales
+            self.boite('jante', (4.8, 14, 1.8), (-22, 0, 24), 0)
+            self.pieces[-1].rotation_euler = (a, 0, 0)
+        self.rond('accent', (-22, 0, 24), 1.8, 5.6)
+        self.paire('peinture', (6, .8, 13), (-27, 3.6, 24))     # gouvernails
+
+    def criquet(self):
+        # Un arceau, de gros ressorts apparents, et deux antennes
+        self.barre('accent', (9, 8, 14), (1, 7.4, 27), 1.3)
+        self.barre('accent', (1, 7.4, 27), (-9, 7.4, 27), 1.3)
+        self.barre('accent', (-9, 7.4, 27), (-20, 8, 14), 1.3)
+        self.boite('accent', (1.3, 16, 1.3), (1, 0, 27))
+        self.boite('accent', (1.3, 16, 1.3), (-9, 0, 27))
+        for x in ESSIEUX:                                       # ressorts
+            for k in range(4):
+                for cote in (1, -1):
+                    self.boite('phare', (3.4, 3.4, .8), (x, cote * 8.2, 3 + k * 2.2))
+        self.barre('noir', (20, 4, 14), (27, 7, 25), .5)        # antennes
+        for cote in (1, -1):
+            self.boite('phare', (1.6, 1.6, 1.6), (27, cote * 7, 25.4))
+        for y in (-4, 0, 4):
+            self.rond('phare', (2, y, 28.6), 1.5, 1.4)
 
     # ---------- Roues ----------
     def maillage_roue(self):

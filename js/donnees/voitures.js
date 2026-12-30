@@ -4,6 +4,7 @@
 //  acceleration, frottement, adherence, maniabilite    conduite sur la piste
 //  horsPiste     freinage subi hors piste : plus c'est petit, mieux la voiture coupe
 //  verglas       part de l'adhérence gardée sur le verglas (0 à 1)
+//  coussin, sautsEnAir    pouvoirs particuliers (voir DE_SERIE dans physique.js)
 export const VOITURES = await (await fetch('donnees/voitures.json')).json();
 
 // Les jauges du garage, calculées à partir des vrais réglages

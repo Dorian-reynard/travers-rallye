@@ -1,7 +1,7 @@
 // La rediffusion : la caméra suit une voiture qui refait un parcours enregistré, en boucle.
 import { creerScene, creerSoleil, creerCameraPoursuite } from './ambiance.js';
 import { creerAnimation } from './voiture/animation.js';
-import { imageA, IMAGES_PAR_SECONDE } from './voiture/fantome.js';
+import { imageA, parPortail, IMAGES_PAR_SECONDE } from './voiture/fantome.js';
 import { creerFlou } from './effets.js';
 import { formaterTemps } from './records.js';
 import { rendu, ajusterTaille } from './rendu.js';
@@ -32,6 +32,10 @@ export function creerRediffusion(monde, voiture, { parcours, temps: tempsFinal }
       if (temps > tempsFinal + PAUSE) recommencer();
       const image = imageA(parcours, Math.min(temps, fin)), [x, z, y, angle] = image;
       const cos = Math.cos(angle), sin = Math.sin(angle), pas = Math.max(dt, 1e-3);
+      if (parPortail(precedente, image)) {
+        camera.tourner(angle - precedente[3]);
+        precedente = image;
+      }
       const [vx, vz, vy, rotation] = image.map((valeur, i) => (valeur - precedente[i]) / pas);
       precedente = image;
       const vitesse = Math.hypot(vx, vz), etat = { x, y, z, angle, vx, vz, vy, enLair: y > relief.sol(x, z) + EN_L_AIR };
@@ -45,6 +49,7 @@ export function creerRediffusion(monde, voiture, { parcours, temps: tempsFinal }
       }, {}, relief, dt);
       camera.suivre(etat, monde, dt, false);
       soleil.suivre(etat);
+      monde.animer(temps, etat);
       flou.dessiner(scene, camera.camera, vitesse);
       chrono.textContent = formaterTemps(Math.min(temps, tempsFinal));
     },

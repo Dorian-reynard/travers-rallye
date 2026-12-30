@@ -68,6 +68,14 @@ const APPARENCES = {
     },
   },
 
+  ricochet: { // des pneus ballons, cerclés de caoutchouc
+    jante: '#ff8a1f',
+    roue(roue, rayon) {
+      roue.scale.set(1.12, 1.12, 1.25);
+      for (const z of [-.2, .2]) anneau(roue, ORANGE, 'z', [rayon * .98, .07], 0, 0, z);
+    },
+  },
+
   planeur: {
     caisse(caisse, hauteur, peinture) {
       const x = -1.95, haut = Math.max(hauteur(-.3, .65), hauteur(x, 0) + .3) + .25; // z = .65 : à côté des bagages
@@ -107,6 +115,16 @@ const APPARENCES = {
     },
   },
 
+  enclume: {
+    caisse(caisse, hauteur) {
+      const x = -.3, y = hauteur(x, 0);
+      bloc(caisse, NOIR, [.7, .16, .6], x, y + .08, 0);
+      bloc(caisse, ACIER, [.34, .24, .34], x, y + .28, 0);
+      bloc(caisse, ACIER, [.95, .24, .5], x, y + .5, 0);
+      poser(caisse, new THREE.ConeGeometry(.17, .5, 6).rotateZ(-Math.PI / 2), ACIER, x + .7, y + .52, 0);
+    },
+  },
+
   moteur: {
     caisse(caisse, hauteur) {
       const x = 1.3, y = hauteur(x, 0);
@@ -138,6 +156,17 @@ const APPARENCES = {
         tube(bonbonne, ACIER, 'x', [.1, .22, .16], .48, 0, 0);
         for (const bout of DEUX_COTES) anneau(bonbonne, NOIR, 'x', [.24, .03], bout * .22, 0, 0);
         caisse.add(bonbonne);
+      }
+    },
+  },
+  biturbo: { // deux turbines côte à côte sur le capot
+    caisse(caisse, hauteur) {
+      const x = 1.3, y = hauteur(x, 0) + .2;
+      bloc(caisse, NOIR, [.5, .16, 1.2], x, y - .12, 0);
+      for (const cote of DEUX_COTES) {
+        tube(caisse, ACIER, 'x', [.3, .2, .6], x, y + .08, cote * .34);
+        tube(caisse, ORANGE, 'x', [.22, .22, .05], x + .3, y + .08, cote * .34);
+        tube(caisse, NOIR, 'x', [.07, .07, .05], x + .33, y + .08, cote * .34);
       }
     },
   },
